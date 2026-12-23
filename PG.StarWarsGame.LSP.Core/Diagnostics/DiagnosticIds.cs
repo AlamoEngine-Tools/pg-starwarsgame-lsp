@@ -464,7 +464,8 @@ public static class DiagnosticIds
     ///     <para>
     ///         Reported wherever a tag holds one or more enum members by name, with one finding on each unknown
     ///         name. Letter case is ignored. A tag limited to some groups of its enum accepts only the members of
-    ///         those groups and the members in no group.
+    ///         those groups and the members in no group. <c>Projectile_Combat_Mod</c> is checked on its first name
+    ///         only, the one the game reads.
     ///     </para>
     ///     <para>
     ///         An enum whose members are defined in the game's data files, such as armour or damage types, is known

@@ -843,6 +843,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   reported as stopping the game from starting, and the game loads it. A value is reported from 65,536 bytes,
   the limit of the game as shipped, and warned about from 58,983
   ([#566](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/566))
+- **`Projectile_Combat_Mod` not checked** - a misspelled combat modifier, or `COMBAT_MOD_NONE`, was accepted,
+  and the game gives such a projectile no modifier. The first name of the value, the only one the game reads,
+  is checked against the 11 combat modifiers, and completion offers them
+  ([#568](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/568))
 
 ### Diagnostic IDs
 

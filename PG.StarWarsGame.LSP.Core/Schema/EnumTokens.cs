@@ -17,7 +17,10 @@ namespace PG.StarWarsGame.LSP.Core.Schema;
 /// </remarks>
 public static class EnumTokens
 {
-    /// <summary>The separators of a list: the behaviour tags take commas and white space alike.</summary>
+    /// <summary>
+    ///     The separators of a list: the behaviour tags take commas and white space alike, and so does
+    ///     the combat modifier's parser when it cuts off its first token.
+    /// </summary>
     private static readonly char[] ListSeparators = [',', ' ', '\t', '\r', '\n'];
 
     /// <summary>
@@ -25,7 +28,10 @@ public static class EnumTokens
     ///     since a value is offered only to the handlers that name its type.
     /// </summary>
     public static IReadOnlyList<XmlValueType> ValueTypes { get; } =
-        [XmlValueType.NameReference, XmlValueType.NameReferenceList, XmlValueType.TypeReferenceList];
+    [
+        XmlValueType.NameReference, XmlValueType.NameReferenceList, XmlValueType.TypeReferenceList,
+        XmlValueType.CombatModType
+    ];
 
     /// <summary>Whether the tag's value names members of a schema-fixed enum, token by token.</summary>
     public static bool Applies(XmlTagDefinition tag)
@@ -55,8 +61,13 @@ public static class EnumTokens
 
     /// <summary>
     ///     The tokens of a raw value with their offsets in it: the whole trimmed value for a single name,
-    ///     every run between separators for a list.
+    ///     every run between separators for a list, and only the first run for a
+    ///     <see cref="XmlValueType.CombatModType" />.
     /// </summary>
+    /// <remarks>
+    ///     Measured on the shipped build: the combat modifier's parser takes the first token of the value
+    ///     and never reads past it, so a second name is not judged, as the game ignores it.
+    /// </remarks>
     public static IEnumerable<(int Offset, string Token)> Split(XmlTagDefinition tag, string raw)
     {
         if (tag.ValueType == XmlValueType.NameReference)
@@ -69,6 +80,17 @@ public static class EnumTokens
             yield break;
         }
 
+        if (tag.ValueType == XmlValueType.CombatModType)
+        {
+            foreach (var first in SplitList(raw).Take(1)) yield return first;
+            yield break;
+        }
+
+        foreach (var token in SplitList(raw)) yield return token;
+    }
+
+    private static IEnumerable<(int Offset, string Token)> SplitList(string raw)
+    {
         var i = 0;
         while (i < raw.Length)
         {

@@ -31,8 +31,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///         <see cref="XmlValueType.AbilitySfxMap" /> 256, and the whole value of an ability-type
 ///         reference 128. Each is an enum member or a sound event's name, and an object name is
 ///         capped at <see cref="ObjectName" />, so a token that long names nothing, and the rule
-///         for an unknown name says more than a length would. A <c>CombatModType</c> value is the
-///         exception: nothing checks it yet.
+///         for an unknown name says more than a length would.
 ///     </para>
 ///     <para>
 ///         A tag's NAME has a buffer of its own, 256 bytes, which no rule reports: a name that long

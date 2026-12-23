@@ -9,8 +9,9 @@ using PG.StarWarsGame.LSP.Schema.Providers;
 namespace PG.StarWarsGame.LSP.Schema.Tests;
 
 /// <summary>
-///     The names compiled into the engine that a tag reads - behaviour modules, ability types and
-///     ability classes - are schema-fixed enums like every other engine-fixed list (#503). Until
+///     The names compiled into the engine that a tag reads - behaviour modules, ability types,
+///     ability classes and combat modifiers - are schema-fixed enums like every other engine-fixed
+///     list (#503, #568). Until
 ///     schema 3.0.0 they were a construct of their own, a hardcoded set, with a file format identical
 ///     to an enum's and a reference kind, completion path and validation path of its own.
 /// </summary>
@@ -24,7 +25,9 @@ public sealed class EawSchemaEngineEnumsTest
     {
         { "BehaviorModule", 109 },
         { "AbilityType", 77 },
-        { "AbilityClass", 84 }
+        { "AbilityClass", 84 },
+        // The 11 names the projectile parser looks a combat modifier up in (#568).
+        { "CombatModType", 11 }
     };
 
     public static TheoryData<string, string, string> EnumTags => new()
@@ -37,8 +40,22 @@ public sealed class EawSchemaEngineEnumsTest
         { "GameObjectType", "Primary_Locomotor_Name", "BehaviorModule" },
         { "GameObjectType", "Secondary_Locomotor_Name", "BehaviorModule" },
         { "SpecialAbilityData", "Type", "AbilityType" },
-        { "UnitAbility", "Type", "AbilityType" }
+        { "UnitAbility", "Type", "AbilityType" },
+        { "GameObjectType", "Projectile_Combat_Mod", "CombatModType" }
     };
+
+    /// <summary>
+    ///     <c>COMBAT_MOD_NONE</c> is the modifier a projectile has when it names none, not a name the
+    ///     parser accepts: written out, it leaves the projectile without a modifier like a misspelling.
+    /// </summary>
+    [Fact]
+    public void TheCombatModifiersHoldNoNone()
+    {
+        var values = Provider.Value.GetEnum("CombatModType")!.Values;
+
+        Assert.DoesNotContain(values, v => v.Name == "COMBAT_MOD_NONE");
+        Assert.Contains(values, v => v.Name == "COMBAT_MOD_SPEED");
+    }
 
     [Theory]
     [MemberData(nameof(EngineEnums))]

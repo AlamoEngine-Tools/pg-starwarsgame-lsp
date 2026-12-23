@@ -348,7 +348,8 @@ public enum XmlValueType
     /// <summary>
     ///     A single combat-modifier identifier, from the engine's <c>COMBAT_MOD_*</c> set. Used by
     ///     <c>GameObjectType</c>'s <c>Projectile_Combat_Mod</c>, e.g. <c>COMBAT_MOD_SPEED</c>,
-    ///     paired with <c>Projectile_Combat_Mod_Duration</c>.
+    ///     paired with <c>Projectile_Combat_Mod_Duration</c>. The names are the enum <c>CombatModType</c>,
+    ///     and only the first token of the value is read - see <see cref="EnumTokens" />.
     /// </summary>
     CombatModType = 82
 }
