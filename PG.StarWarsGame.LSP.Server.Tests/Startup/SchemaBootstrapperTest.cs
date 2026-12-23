@@ -183,10 +183,11 @@ public sealed class SchemaBootstrapperTest
     // the manifest existed still has api.d.lua alone.
 
     private static RoutingHttpHandler StubServer(IReadOnlyDictionary<string, string> luaFiles, bool manifest = true,
-        string? entryPoints = null)
+        string? entryPoints = null, string? releases = null)
     {
         return new RoutingHttpHandler(request =>
         {
+            if (releases is not null && request.RequestUri!.Host == ApiHost) return Ok(releases);
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/lua/_files.json"))
                 return manifest
@@ -282,6 +283,113 @@ public sealed class SchemaBootstrapperTest
 
         Assert.Contains(handler.Urls, u => u.EndsWith("/lua/api.d.lua"));
         Assert.Contains("Find_Player", lua.AllFunctionNames);
+    }
+
+    // ── the stubs that were fetched before ───────────────────────────────────
+    // The schema of a cached release is read without a request, but its stubs were asked for at every
+    // start: on a network that swallows requests each of those ran into its timeout, one after another.
+
+    private const string OneRelease = """[{ "tag_name": "v3.2.0" }]""";
+
+    private static readonly IReadOnlyDictionary<string, string> TwoStubs = new Dictionary<string, string>
+    {
+        ["api.d.lua"] = "function Find_Player(name) end\n",
+        ["stdlib.d.lua"] = "function tostring(v) end\n"
+    };
+
+    /// <summary>One start over a disk that keeps what the starts before it fetched.</summary>
+    private static async Task<(LuaApiSchemaProxy Lua, LuaStubLocation Stubs)> StartAsync(MockFileSystem disk,
+        RoutingHttpHandler server, string url)
+    {
+        var stubs = new LuaStubLocation();
+        await Build(new FakeHttpClientFactory(server), new RecordingUserNotifier(), out _, out var lua, url,
+            fileSystem: disk, stubs: stubs).LoadAsync(CancellationToken.None);
+        return (lua, stubs);
+    }
+
+    private static void AssertKnowsBothStubs((LuaApiSchemaProxy Lua, LuaStubLocation Stubs) start)
+    {
+        Assert.Superset(new HashSet<string> { "Find_Player", "tostring" }, start.Lua.AllFunctionNames.ToHashSet());
+        Assert.Equal("The script's thread.", start.Lua.GetEntryPoint("main")?.Description);
+        Assert.Equal(TwoStubs.Keys, start.Stubs.Files);
+        Assert.NotNull(start.Stubs.Directory);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AReleaseThatWasFetchedBefore_AsksForNoStub()
+    {
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease), "");
+
+        var server = StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease);
+        AssertKnowsBothStubs(await StartAsync(disk, server, ""));
+
+        Assert.DoesNotContain(server.Urls, url => url.Contains("/lua/"));
+    }
+
+    // A branch moves, so its stubs are asked for. One request without an answer is enough to read the
+    // ones from the last start; every further one would wait as long again.
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("https://example.com/eaw/", 1)]
+    public async Task LoadAsync_WithoutANetwork_ReadsTheStubsOfTheLastStart(string url, int stubRequests)
+    {
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease), url);
+
+        var silent = new RoutingHttpHandler(_ => throw new TaskCanceledException("The request timed out."));
+        AssertKnowsBothStubs(await StartAsync(disk, silent, url));
+
+        Assert.Equal(stubRequests, silent.Urls.Count(asked => asked.Contains("/lua/")));
+    }
+
+    // A download that ended half way leaves no manifest behind, so the set is not taken for whole.
+    [Fact]
+    public async Task LoadAsync_AReleaseWhoseStubsCameInPart_IsAskedForAgain()
+    {
+        var disk = new MockFileSystem();
+        var whole = StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease);
+        var partial = new RoutingHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/lua/stdlib.d.lua")
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : whole.Answer(request));
+        await StartAsync(disk, partial, "");
+
+        AssertKnowsBothStubs(await StartAsync(disk, whole, ""));
+    }
+
+    // Nor does it replace the manifest of the set before it, on a source that moves: the last whole set
+    // is still the one to read when the source does not answer.
+    [Fact]
+    public async Task LoadAsync_ABranchWhoseNewStubsCameInPart_KeepsTheLastWholeSet()
+    {
+        const string url = "https://example.com/eaw/";
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson), url);
+
+        var grown = StubServer(new Dictionary<string, string>(TwoStubs) { ["units.d.lua"] = "function Spawn() end\n" },
+            entryPoints: EntryPointsJson);
+        await StartAsync(disk, new RoutingHttpHandler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith("/lua/units.d.lua")
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : grown.Answer(request)), url);
+
+        var silent = new RoutingHttpHandler(_ => throw new TaskCanceledException("The request timed out."));
+        AssertKnowsBothStubs(await StartAsync(disk, silent, url));
+    }
+
+    // A source that stopped listing its stubs answers, and with nothing: what an earlier state of it
+    // listed is not read.
+    [Fact]
+    public async Task LoadAsync_ASourceThatNoLongerHasAManifest_ReadsTheApiFileAlone()
+    {
+        const string url = "https://example.com/eaw/";
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson), url);
+
+        var (lua, stubs) = await StartAsync(disk, StubServer(TwoStubs, false), url);
+
+        Assert.Equal(["api.d.lua"], stubs.Files);
+        Assert.DoesNotContain("tostring", lua.AllFunctionNames);
     }
 
     // ── what comes from outside ──────────────────────────────────────────────
@@ -596,6 +704,12 @@ public sealed class SchemaBootstrapperTest
             }
 
             return Task.FromResult(respond(request));
+        }
+
+        /// <summary>The answer alone, for a server that answers most requests as this one does.</summary>
+        public HttpResponseMessage Answer(HttpRequestMessage request)
+        {
+            return respond(request);
         }
     }
 

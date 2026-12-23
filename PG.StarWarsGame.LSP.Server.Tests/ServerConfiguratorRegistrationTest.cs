@@ -93,6 +93,17 @@ public sealed class ServerConfiguratorRegistrationTest
         Assert.Equal(SchemaReleaseResolver.LookupTimeout, client.Timeout);
     }
 
+    /// <summary>The start waits for the Lua stubs as well, one request after another.</summary>
+    [Fact]
+    public void TheLuaStubs_GiveUpAfterTheSameTimeout()
+    {
+        using var provider = BuildProvider();
+
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("LuaSchema");
+
+        Assert.Equal(SchemaReleaseResolver.LookupTimeout, client.Timeout);
+    }
+
     /// <summary>The MTD reader is what the icon pipeline is built on; it depends on that hashing.</summary>
     [Fact]
     public void MtdFileService_Resolves()
