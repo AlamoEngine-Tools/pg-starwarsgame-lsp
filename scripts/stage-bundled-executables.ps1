@@ -10,7 +10,7 @@
                                               runtime the server carries, as the runtime ships them
     This script publishes the first and downloads the second at the pinned version, refusing
     an archive whose SHA-256 differs from the pinned one. The folder is emptied first, so a
-    stale file never ships. Used by release.ps1 and by both CI workflows.
+    stale file never ships. Used by both CI workflows, and by hand for a local package.
 
 .EXAMPLE
     ./scripts/stage-bundled-executables.ps1

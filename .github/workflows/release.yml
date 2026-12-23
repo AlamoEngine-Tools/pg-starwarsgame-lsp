@@ -10,8 +10,6 @@ name: Release
 #                token check -> draft GitHub release -> Marketplace -> draft made public (tag)
 #   board        once public: label "Reported in <version>", the open leftovers of milestone
 #                "Release <version>" moved on, the milestone closed (scripts/board-sync.js release)
-#
-# Replaces the publishing half of release.ps1; that script now only builds locally.
 
 on:
   workflow_dispatch:
@@ -269,7 +267,7 @@ jobs:
         pattern: '*.sbom.spdx.json'
         path: sbom
 
-    # Named after the artifact each SBOM describes, as release.ps1 did.
+    # Named after the artifact each SBOM describes.
     - name: Name the SBOMs
       run: |
         cp "$(find sbom/server.sbom.spdx.json -type f -name '*.json' | head -n 1)" \
