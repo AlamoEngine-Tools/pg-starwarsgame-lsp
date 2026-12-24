@@ -24,4 +24,6 @@ public sealed class SerializedDocument
     /// </summary>
     [Key(6)]
     public byte[] ParserState { get; set; } = [];
+
+    [Key(7)] public string[] ComputedRequires { get; set; } = [];
 }

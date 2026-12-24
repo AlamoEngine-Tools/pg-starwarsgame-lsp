@@ -254,10 +254,13 @@ public sealed class ProjectIndexSerializerTest
             ImmutableArray.Create("lib.lua"),
             ImmutableArray<DocumentGroupMembership>.Empty,
             2,
-            "RootMod");
+            "RootMod") { ComputedRequires = ["plugins/*"] };
 
         var entry = ProjectIndexSerializer.ToEntry("data/xml/units.xml", "hash999", doc);
-        var restored = ProjectIndexSerializer.FromEntry(entry, "file:///data/xml/units.xml");
+        var snapshot = ProjectIndexSerializer.Deserialize(ProjectIndexSerializer.Serialize(new ProjectIndexSnapshot
+            { SchemaVersion = ProjectIndexSnapshot.CurrentSchemaVersion, Files = [entry] }));
+        var restored = ProjectIndexSerializer.FromEntry(Assert.Single(snapshot!.Files),
+            "file:///data/xml/units.xml");
 
         Assert.Equal("file:///data/xml/units.xml", restored.DocumentUri);
         Assert.Equal(0, restored.Version); // version resets to 0
@@ -266,6 +269,7 @@ public sealed class ProjectIndexSerializerTest
         Assert.Equal("LUA_GLOBAL", Assert.Single(restored.Symbols).Id);
         Assert.Equal("OTHER", Assert.Single(restored.References).TargetId);
         Assert.Equal("lib.lua", Assert.Single(restored.RequireArgs));
+        Assert.Equal("plugins/*", Assert.Single(restored.ComputedRequires));
     }
 
     [Fact]

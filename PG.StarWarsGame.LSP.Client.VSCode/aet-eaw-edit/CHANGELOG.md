@@ -855,6 +855,11 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and the game gives such a projectile no modifier. The first name of the value, the only one the game reads,
   is checked against the 11 combat modifiers, and completion offers them
   ([#568](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/568))
+- **Files loaded by a computed `require`** - a file loaded by a `require` whose name the script puts together,
+  such as `require(folder .. "/init")`, had a finding on every function of a library the script requires, and
+  the script's `require` of that library was called unused. The file runs with the script's globals, and both
+  checks count them. A library file of nothing but `require`s has none called unused
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Diagnostic IDs
 

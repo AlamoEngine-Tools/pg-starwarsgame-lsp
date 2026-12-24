@@ -63,7 +63,7 @@ public sealed class LuaGameDocumentParser : IGameDocumentParser
             canonicalUri, version,
             [.. symbols],
             references.ToImmutableArray(),
-            requireArgs));
+            requireArgs) { ComputedRequires = [.. LuaRequireCalls.ComputedIn(root)] });
     }
 
     private static List<GameSymbol> CollectSymbols(SyntaxNode root, string documentUri)

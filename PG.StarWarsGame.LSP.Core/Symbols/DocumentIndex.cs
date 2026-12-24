@@ -29,4 +29,11 @@ public sealed record DocumentIndex(
     ///     not parsed in this session - one from a snapshot - which is therefore never skipped.
     /// </summary>
     public long? ParseInputs { get; init; }
+
+    /// <summary>
+    ///     The names a Lua script's computed <c>require</c>s may load, such as <c>plugins/*/init</c> for
+    ///     <c>require("plugins/" .. name .. "/init")</c>: what the script writes, with <c>*</c> for each
+    ///     part only the running script knows. A name written out is in <see cref="RequireArgs" />.
+    /// </summary>
+    public ImmutableArray<string> ComputedRequires { get; init; } = [];
 }

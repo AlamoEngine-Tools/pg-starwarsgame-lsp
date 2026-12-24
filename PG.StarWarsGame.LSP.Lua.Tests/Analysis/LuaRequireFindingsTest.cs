@@ -361,4 +361,169 @@ public sealed class LuaRequireFindingsTest
             (LibraryUri("aetbase"), "function Helper() end"),
             (LibraryUri("pgcommands"), "function Try_Ability() end")));
     }
+
+    // ── files of nothing but requires ────────────────────────────────────────
+
+    /// <summary>A library file of nothing but requires is there to load them for the files requiring it.</summary>
+    [Theory]
+    [InlineData("require(\"aetbase\")")]
+    [InlineData("-- every library\nrequire(\"aetbase\")\nrequire \"aetutil\";")]
+    public async Task RequireInALibraryFileOfOnlyRequires_IsNotUnused(string text)
+    {
+        Assert.Empty(await FindingsIn(LibraryUri("aetall"), (LibraryUri("aetall"), text),
+            (LibraryUri(Base.Name), Base.Text), (LibraryUri(Util.Name), Util.Text)));
+    }
+
+    [Theory]
+    [InlineData("require(\"aetbase\")\nfunction All() end")]
+    [InlineData("function All()\n  require(\"aetbase\")\nend")]
+    public async Task RequireInALibraryFileOfMore_IsUnused(string text)
+    {
+        var found = Assert.Single(await FindingsIn(LibraryUri("aetall"), (LibraryUri("aetall"), text),
+            (LibraryUri(Base.Name), Base.Text)));
+        Assert.StartsWith("unused", found, StringComparison.Ordinal);
+    }
+
+    /// <summary>No other file requires a script the game starts.</summary>
+    [Fact]
+    public async Task RequireInAScriptOfOnlyRequires_IsUnused()
+    {
+        Assert.Equal(["unused 1"], await FindingsOf("require(\"aetbase\")", Base));
+    }
+
+    // ── files loaded by a computed name ──────────────────────────────────────
+    // A loader reads each plugin by a name it puts together, and the plugin runs in the state of the
+    // script requiring the loader.
+
+    private static readonly (string Name, string Text) Loader = ("aetloader",
+        "function Load(folder, name)\n  return require(folder .. \"/\" .. name .. \"/init\")\nend");
+
+    private const string LoadingScript = "require(\"aetbase\")\nrequire(\"aetloader\")\nLoad(\"plugins\", \"one\")";
+    private const string OtherScriptUri = "file:///mod/data/scripts/gameobject/aetother.lua";
+
+    /// <summary>The findings on a library file of the loading script, whose name is given.</summary>
+    private static Task<string[]> FindingsInPlugin(string name, string script,
+        params (string Name, string Text)[] library)
+    {
+        return FindingsIn(LibraryUri(name),
+            [(ScriptUri, script), .. library.Select(f => (LibraryUri(f.Name), f.Text))]);
+    }
+
+    [Fact]
+    public async Task NameTheLoadingScriptHolds_IsNotMissingInAPlugin()
+    {
+        Assert.Empty(await FindingsInPlugin("plugins/one/init", LoadingScript, Base, Loader,
+            ("plugins/one/init", "Helper()")));
+    }
+
+    [Fact]
+    public async Task NameTheLoadingScriptHolds_IsNotMissingInAFileThePluginRequires()
+    {
+        Assert.Empty(await FindingsInPlugin("plugins/one/One", LoadingScript, Base, Loader,
+            ("plugins/one/init", "require(\"plugins/one/One\")"),
+            ("plugins/one/One", "function One() Helper() end")));
+    }
+
+    [Theory]
+    [InlineData("require(\"aetloader\")", "plugins/one/init")]
+    [InlineData(LoadingScript, "plugins/one/other")]
+    [InlineData(LoadingScript, "plugins/init")]
+    public async Task NameNoLoadingScriptHolds_IsMissingInAPlugin(string script, string plugin)
+    {
+        Assert.Equal(["missing 1"], await FindingsInPlugin(plugin, script, Base, Loader, (plugin, "Helper()")));
+    }
+
+    /// <summary>What another plugin loads is there only while that plugin is loaded as well.</summary>
+    [Fact]
+    public async Task NameOnlyAnotherPluginLoads_IsMissing()
+    {
+        Assert.Equal(["missing 1"], await FindingsInPlugin("plugins/one/init", "require(\"aetloader\")", Base, Loader,
+            ("plugins/one/init", "Helper()"), ("plugins/two/init", "require(\"aetbase\")")));
+    }
+
+    /// <summary>A file required by its name runs in the states known to require it.</summary>
+    [Fact]
+    public async Task NameTheLoadingScriptHolds_IsMissingInAFileRequiredByItsName()
+    {
+        Assert.Equal(["missing 1"], await FindingsIn(LibraryUri("aetreader"), (ScriptUri, LoadingScript),
+            (OtherScriptUri, "require(\"aetreader\")"),
+            (LibraryUri("aetreader"), "Helper()"), (LibraryUri(Base.Name), Base.Text),
+            (LibraryUri("aetloader"), "function Load(folder, name)\n  return require(name)\nend")));
+    }
+
+    /// <summary>A bare <c>require(name)</c> fits every file: the name that fits most closely counts.</summary>
+    [Fact]
+    public async Task NameTheScriptOfALooserLoaderHolds_IsMissingInAPlugin()
+    {
+        Assert.Equal(["missing 1"], await FindingsIn(LibraryUri("plugins/one/init"),
+            (ScriptUri, "require(\"aetloader\")"), (OtherScriptUri, "require(\"aetbase\")\nrequire(\"aetstates\")"),
+            (LibraryUri("aetstates"), "function State(name)\n  return require(name)\nend"),
+            (LibraryUri(Base.Name), Base.Text), (LibraryUri(Loader.Name), Loader.Text),
+            (LibraryUri("plugins/one/init"), "Helper()")));
+    }
+
+    /// <summary>Of two names that fit equally closely, either may load the file.</summary>
+    [Theory]
+    [InlineData(ScriptUri, OtherScriptUri)]
+    [InlineData(OtherScriptUri, ScriptUri)]
+    public async Task NameTheScriptOfOneOfTwoLoadersHolds_IsNotMissing(string holding, string other)
+    {
+        Assert.Empty(await FindingsIn(LibraryUri("plugins/ab/init"),
+            (holding, "require(\"aetbase\")\nrequire(\"plugins/\" .. Object)"),
+            (other, "require(Object .. \"/ab/init\")"),
+            (LibraryUri(Base.Name), Base.Text), (LibraryUri("plugins/ab/init"), "Helper()")));
+    }
+
+    /// <summary>The game starts a script of its own directories itself, in a state of its own.</summary>
+    [Fact]
+    public async Task NameALoadingScriptHolds_IsMissingInAScriptTheGameStarts()
+    {
+        Assert.Equal(["missing 1"], await FindingsIn(OtherScriptUri, (ScriptUri, LoadingScript),
+            (OtherScriptUri, "Helper()"), (LibraryUri(Base.Name), Base.Text),
+            (LibraryUri("aetloader"), "function Load(folder, name)\n  return require(name)\nend")));
+    }
+
+    /// <summary>Requiring one of the files by its name would load it beside the one the script picks.</summary>
+    [Theory]
+    [InlineData("function Manager() end")]
+    [InlineData("require(\"aetmanager\")")]
+    public async Task NameTheScriptsOwnComputedRequireMayLoad_IsNotMissing(string manager)
+    {
+        Assert.Empty(await FindingsOf("require(\"managers/\" .. Object)\nManager()",
+            ("managers/first", manager), ("managers/second", "function Manager() end"),
+            ("aetmanager", "function Manager() end")));
+    }
+
+    [Fact]
+    public async Task NameTheScriptsOwnComputedRequireCannotLoad_IsMissing()
+    {
+        Assert.Equal(["missing 2"], await FindingsOf("require(\"managers/\" .. Object)\nHelper()",
+            ("managers/first", "function Manager() end"), Base));
+    }
+
+    [Theory]
+    [InlineData("Helper()")]
+    [InlineData("require(\"plugins/one/One\")")]
+    public async Task FileOnlyAPluginNeeds_IsUsed(string plugin)
+    {
+        Assert.Empty(await FindingsOf(LoadingScript, Base, Loader, ("plugins/one/init", plugin),
+            ("plugins/one/One", "function One() Helper() end")));
+    }
+
+    [Theory]
+    [InlineData("plugins/one/init", "require(\"aetbase\")\nHelper()")]
+    [InlineData("plugins/one/init", "function One() end")]
+    [InlineData("plugins/one/other", "Helper()")]
+    public async Task FileNoPluginNeedsFromTheScript_IsUnused(string plugin, string text)
+    {
+        Assert.Equal(["unused 1"], await FindingsOf(LoadingScript, Base, Loader, (plugin, text)));
+    }
+
+    /// <summary>A plugin may load others by a computed name of its own.</summary>
+    [Fact]
+    public async Task FileOnlyAPluginOfAPluginNeeds_IsUsed()
+    {
+        Assert.Empty(await FindingsOf(LoadingScript, Base, Loader,
+            ("plugins/one/init", "function One(id) require(\"parts/\" .. id) end"), ("parts/first", "Helper()")));
+    }
 }

@@ -67,9 +67,11 @@ internal static class LuaGlobalScopeAnalyzer
 
         // Phase 4: unused-require diagnostics (each used global counts for its closest require).
         var calledByGame = NamesTheGameCalls(root, documentUri, schemaProvider);
-        var unusedUris = EmitUnusedRequireDiagnostics(
-            documentUri, requireCalls, ownNames, calledByGame, schemaProvider.DeclaredGlobalNames, index, files,
-            diagnostics, messages);
+        var unusedUris = LoadsForItsRequirers(root, documentUri, requireCalls)
+            ? []
+            : EmitUnusedRequireDiagnostics(
+                documentUri, requireCalls, ownNames, calledByGame, schemaProvider.DeclaredGlobalNames, index, files,
+                diagnostics, messages);
 
         // Phase 5: cyclic-require diagnostics.
         EmitCyclicRequireDiagnostics(documentUri, requireCalls, index, diagnostics, messages);
@@ -138,8 +140,13 @@ internal static class LuaGlobalScopeAnalyzer
         // A shared file runs in the state of every script requiring it, so a name one of those
         // states holds - a hook such as Definitions, which the library calls and the script defines -
         // is in scope there. The holder is most often a script of its own, never in the map above.
-        var holders = sharedUris.Contains(documentUri) ? requirers.OfOrSelf(documentUri) : null;
+        var holders = sharedUris.Contains(documentUri) ? requirers.HoldersOf(documentUri) : null;
         HashSet<string>? heldNames = null;
+        // The files the script's own computed requires may load. Which of them is known only while it
+        // runs, and requiring one by its name would load it beside the one the script picks.
+        var computedUris = new Lazy<IReadOnlySet<string>>(() => LuaTransitiveRequireResolver.GetTransitiveDependencies(
+            LuaComputedRequires.Of(index.Documents).FilesLoadedBy(documentUri)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase), index.Documents));
         // The files of the states this file runs in.
         var stateUris = new Lazy<IReadOnlySet<string>>(() => holders is null
             ? requiredUris
@@ -164,6 +171,7 @@ internal static class LuaGlobalScopeAnalyzer
             if (at is IdentifierNameSyntax identifier && LuaFileNames.IsCheckedFor(identifier)) continue;
             // No warning if at least one defining file is in the transitive require closure.
             if (defUris.Any(requiredUris.Contains)) continue;
+            if (defUris.Any(computedUris.Value.Contains)) continue;
             if (holders is not null && defUris.Any(uri => holders.Overlaps(requirers.OfOrSelf(uri)))) continue;
             if (holders is not null && (heldNames ??= NamesDefinedIn(index, holders)).Contains(name)) continue;
 
@@ -265,18 +273,36 @@ internal static class LuaGlobalScopeAnalyzer
         /// <summary>The file and every file requiring it, transitively.</summary>
         public HashSet<string> OfOrSelf(string uri)
         {
-            if (_cache.TryGetValue(uri, out var cached)) return cached;
-            var requiredBy = _requiredBy ??= RequiredBy();
+            return _cache.TryGetValue(uri, out var cached) ? cached : _cache[uri] = Walk(uri, RequiringByName);
+        }
+
+        /// <summary>
+        ///     The file and every file it may run in the state of: as <see cref="OfOrSelf" />, and through
+        ///     the computed requires that may load one of them.
+        /// </summary>
+        public HashSet<string> HoldersOf(string uri)
+        {
+            var computed = LuaComputedRequires.Of(documents);
+            return Walk(uri, file => RequiringByName(file).Concat(computed.ScriptsLoading(file)));
+        }
+
+        private static HashSet<string> Walk(string uri, Func<string, IEnumerable<string>> callersOf)
+        {
             var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var pending = new Queue<string>([uri]);
             while (pending.Count > 0)
             {
                 var file = pending.Dequeue();
-                if (!found.Add(file) || !requiredBy.TryGetValue(file, out var callers)) continue;
-                foreach (var caller in callers) pending.Enqueue(caller);
+                if (!found.Add(file)) continue;
+                foreach (var caller in callersOf(file)) pending.Enqueue(caller);
             }
 
-            return _cache[uri] = found;
+            return found;
+        }
+
+        private IEnumerable<string> RequiringByName(string uri)
+        {
+            return (_requiredBy ??= RequiredBy()).TryGetValue(uri, out var callers) ? callers : [];
         }
 
         private Dictionary<string, List<string>> RequiredBy()
@@ -323,6 +349,18 @@ internal static class LuaGlobalScopeAnalyzer
     // ── phase 4: unused require ───────────────────────────────────────────────
 
     /// <summary>
+    ///     Whether the file is a library file of nothing but requires: it loads them for the files
+    ///     requiring it and uses none itself.
+    /// </summary>
+    private static bool LoadsForItsRequirers(SyntaxNode root, string documentUri, List<RequireCall> requireCalls)
+    {
+        return LuaFileClassifier.IsLibraryUri(documentUri) && root is CompilationUnitSyntax file &&
+               file.Statements.Statements.All(statement =>
+                   statement is ExpressionStatementSyntax { Expression: FunctionCallExpressionSyntax call } &&
+                   requireCalls.Any(require => require.Node == call));
+    }
+
+    /// <summary>
     ///     The functions the game calls by name in a script of this one's kind, such as the story
     ///     library's <c>Story_Event_Trigger</c>: in use without the script naming them, unless the
     ///     script defines its own.
@@ -345,6 +383,7 @@ internal static class LuaGlobalScopeAnalyzer
     ///     in use counts for the require that reaches a file defining it in the fewest steps, and for
     ///     each of them on a tie, so removing every reported require together keeps every such global in
     ///     the script's state. A global a file still required takes from the state counts as in use too.
+    ///     So does one a file takes that a computed <c>require</c> may load, unless it loads the global itself.
     ///     A require whose value the script uses is never reported, nor one that alone loads a library
     ///     the project does not contain while a name in use has no known source: it may be that library.
     /// </summary>
@@ -372,6 +411,8 @@ internal static class LuaGlobalScopeAnalyzer
 
         var ownModules = requireCalls.Where(r => r.ResolvedUri is null)
             .Select(r => LuaIndexedFileNames.Unread(r.Arg)).ToList();
+        var computed = new List<Takers>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var before = 0; unused.Count > 0 && unused.Count != before;)
         {
             before = unused.Count;
@@ -379,10 +420,11 @@ internal static class LuaGlobalScopeAnalyzer
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var given = loaded.SelectMany(files.GivenBy).Concat(files.DefinedIn(documentUri))
                 .Concat(ownNames.Gives).Concat(ownModules).ToHashSet(StringComparer.Ordinal);
-            var takers = loaded.Select(files.Of).OfType<LuaFileNames>().ToList();
+            computed.AddRange(LoadedByComputedNames(documentUri, loaded, seen, index, files));
+            var takers = computed.Prepend(new Takers(NamesOf(loaded, files), given)).ToList();
             var known = unused.SelectMany(uri => loads[uri].Keys).SelectMany(files.GivenBy).Concat(given)
                 .ToHashSet(StringComparer.Ordinal);
-            var ofUnknownSource = takers.Append(ownNames).SelectMany(file => file.Needed)
+            var ofUnknownSource = takers.SelectMany(t => t.Needed).Concat(ownNames.Needed)
                 .Any(name => !known.Contains(name) && !engineNames.Contains(name));
             unused.ExceptWith(Bringing(
                 name => !given.Contains(name) &&
@@ -437,6 +479,43 @@ internal static class LuaGlobalScopeAnalyzer
                 known.Required.Add(required);
 
         return closest.Values.SelectMany(c => c.Required);
+    }
+
+    /// <summary>Files loaded together and the names they find without the script.</summary>
+    private sealed record Takers(List<LuaFileNames> Files, HashSet<string> Given)
+    {
+        public IEnumerable<string> Needed => Files.SelectMany(file => file.Needed).Where(name => !Given.Contains(name));
+
+        public bool Needs(string name)
+        {
+            return !Given.Contains(name) && Files.Any(file => file.Needs(name));
+        }
+    }
+
+    /// <summary>
+    ///     Each file the computed requires of a script and the files it loads may load, with the files it
+    ///     requires by name, and on through the computed requires of those. One the script loads anyway
+    ///     takes its names from the script's state and is left out, as is one <paramref name="seen" />.
+    /// </summary>
+    private static IEnumerable<Takers> LoadedByComputedNames(string documentUri, HashSet<string> loaded,
+        HashSet<string> seen, GameIndex index, LuaIndexedFileNames files)
+    {
+        var computed = LuaComputedRequires.Of(index.Documents);
+        var pending = new Queue<string>(loaded.Append(documentUri).SelectMany(computed.FilesLoadedBy));
+        while (pending.Count > 0)
+        {
+            var file = pending.Dequeue();
+            if (!seen.Add(file)) continue;
+            var together = LuaTransitiveRequireResolver.GetDistances(file, index.Documents).Keys.ToList();
+            foreach (var next in together.SelectMany(computed.FilesLoadedBy)) pending.Enqueue(next);
+            yield return new Takers(NamesOf(together.Where(uri => !loaded.Contains(uri)), files),
+                together.SelectMany(files.GivenBy).ToHashSet(StringComparer.Ordinal));
+        }
+    }
+
+    private static List<LuaFileNames> NamesOf(IEnumerable<string> uris, LuaIndexedFileNames files)
+    {
+        return uris.Select(files.Of).OfType<LuaFileNames>().ToList();
     }
 
     // ── phase 5: cyclic require ───────────────────────────────────────────────
