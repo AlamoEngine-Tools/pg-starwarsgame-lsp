@@ -60,6 +60,7 @@ public sealed record GameIndex(
         Documents = original.Documents;
         WorkspaceDefinitions = original.WorkspaceDefinitions;
         WorkspaceReferences = original.WorkspaceReferences;
+        WorkspaceLuaVariables = original.WorkspaceLuaVariables;
         WorkspaceGroupMemberships = original.WorkspaceGroupMemberships;
         WorkspaceNameHashes = original.WorkspaceNameHashes;
         BaselineNameHashes = original.BaselineNameHashes;
@@ -118,6 +119,15 @@ public sealed record GameIndex(
     /// </remarks>
     public ImmutableDictionary<string, DocumentIndex> Documents { get; init; } =
         Documents.WithComparers(DocumentUris.Comparer);
+
+    /// <summary>
+    ///     The globals the workspace's scripts assign at their top level
+    ///     (<see cref="GameSymbolKind.LuaVariable" />), by name, compared with its case as Lua does. Kept
+    ///     apart from <see cref="WorkspaceDefinitions" />: a script's variable means nothing to a name in
+    ///     the data, and one named as an object would hide it there.
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableArray<GameSymbol>> WorkspaceLuaVariables { get; init; } =
+        ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty;
 
     /// <summary>
     ///     Group memberships aggregated across all workspace documents. Keyed case-insensitively by

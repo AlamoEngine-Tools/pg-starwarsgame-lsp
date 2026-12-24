@@ -6,6 +6,7 @@ using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -24,14 +25,15 @@ internal static class LuaGlobalScopeAnalyzer
         IMessageCatalog messages)
     {
         return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), index, schemaProvider, _ => null,
-            messages);
+            messages, AssetNameTable.Empty);
     }
 
     /// <param name="treeOf">The parse of an indexed file by its URI, null when it cannot be read.</param>
+    /// <param name="names">The files the game and the projects hold.</param>
     public static IReadOnlyList<LspDiagnostic> Analyze(string documentUri, SyntaxTree tree, GameIndex index,
         ILuaApiSchemaProvider schemaProvider,
         Func<string, SyntaxTree?> treeOf,
-        IMessageCatalog messages)
+        IMessageCatalog messages, AssetNameTable names)
     {
         var root = tree.GetRoot();
         var diagnostics = new List<LspDiagnostic>();
@@ -53,18 +55,21 @@ internal static class LuaGlobalScopeAnalyzer
         // sandbox isolation - standalone files' globals must not bleed into other files.
         var sharedUris = LuaFileClassifier.GetSharedUris(index.Documents);
 
-        // Phase 2: collect all identifier names used in this file.
-        var usedIdentifiers = CollectUsedIdentifiers(root);
+        // Phase 2: what this file takes from its Lua state and gives to it, and the same of the indexed files.
+        var ownNames = LuaFileNames.Of(tree);
+        var files = new LuaIndexedFileNames(index.Documents, treeOf);
 
         // Phase 3: missing-require diagnostics (uses transitive set + locallyBound skip).
         EmitMissingRequireDiagnostics(
             root, documentUri, index, schemaProvider,
             locallyBound, transitiveRequiredUris, sharedUris, new Requirers(index.Documents),
-            InsertionPoint(tree, requireCalls), diagnostics, messages);
+            files, requireCalls, names, InsertionPoint(tree, requireCalls), diagnostics, messages);
 
         // Phase 4: unused-require diagnostics (each used global counts for its closest require).
+        var calledByGame = NamesTheGameCalls(root, documentUri, schemaProvider);
         var unusedUris = EmitUnusedRequireDiagnostics(
-            requireCalls, usedIdentifiers, index, treeOf, diagnostics, messages);
+            documentUri, requireCalls, ownNames, calledByGame, schemaProvider.DeclaredGlobalNames, index, files,
+            diagnostics, messages);
 
         // Phase 5: cyclic-require diagnostics.
         EmitCyclicRequireDiagnostics(documentUri, requireCalls, index, diagnostics, messages);
@@ -93,19 +98,25 @@ internal static class LuaGlobalScopeAnalyzer
         return calls;
     }
 
-    // ── phase 2 ───────────────────────────────────────────────────────────────
-
-    private static HashSet<string> CollectUsedIdentifiers(SyntaxNode root)
-    {
-        // Lua keeps foo and Foo apart: every name of a script is compared with its case. The index files
-        // names for XML, where case does not count, so a name is read off each symbol, never off a key.
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in root.DescendantNodes().OfType<IdentifierNameSyntax>())
-            names.Add(id.Name);
-        return names;
-    }
-
     // ── phase 3: missing require ──────────────────────────────────────────────
+
+    // Every name the script writes that may be a global, with its place: also the table a function is
+    // written into, which fails to load when the table is not there. Lua keeps foo and Foo apart: every
+    // name of a script is compared with its case. The index files names for XML, where case does not
+    // count, so a name is read off each symbol, never off a key.
+    private static IEnumerable<(string Name, SyntaxNode At)> NamesIn(SyntaxNode root)
+    {
+        foreach (var node in root.DescendantNodes())
+            switch (node)
+            {
+                case IdentifierNameSyntax identifier:
+                    yield return (identifier.Name, identifier);
+                    break;
+                case FunctionDeclarationStatementSyntax function when LuaFileNames.TableOf(function) is { } table:
+                    yield return (table.Name.Text, table);
+                    break;
+            }
+    }
 
     private static void EmitMissingRequireDiagnostics(
         SyntaxNode root,
@@ -116,39 +127,58 @@ internal static class LuaGlobalScopeAnalyzer
         IReadOnlySet<string> requiredUris,
         IReadOnlySet<string> sharedUris,
         Requirers requirers,
+        LuaIndexedFileNames files,
+        List<RequireCall> requireCalls,
+        AssetNameTable names,
         RequireInsertion insertAt,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
-        // Build a map from LuaGlobal name -> defining URIs (library/dependency files only).
+        // Build a map from a global's name -> defining URIs (library/dependency files only).
         var luaGlobalsByName = BuildLuaGlobalsMap(index, documentUri, sharedUris);
         // A shared file runs in the state of every script requiring it, so a name one of those
         // states holds - a hook such as Definitions, which the library calls and the script defines -
         // is in scope there. The holder is most often a script of its own, never in the map above.
         var holders = sharedUris.Contains(documentUri) ? requirers.OfOrSelf(documentUri) : null;
         HashSet<string>? heldNames = null;
+        // The files of the states this file runs in.
+        var stateUris = new Lazy<IReadOnlySet<string>>(() => holders is null
+            ? requiredUris
+            : LuaTransitiveRequireResolver.GetTransitiveDependencies(holders, index.Documents));
+        // Whether one of those states loads a library only the game's archives hold. What it requires is
+        // not known, and it may be any file the game ships, the project's own copy of one included.
+        var gameLoadsMore = new Lazy<bool>(() => requireCalls.Where(r => r.ResolvedUri is null).Select(r => r.Arg)
+            .Concat(stateUris.Value.SelectMany(files.UnreadModulesOf))
+            .Any(module => names.ScriptsNamed(module).Any(names.IsOfTheGame)));
 
         // Track names already warned about to deduplicate across occurrences.
         var warned = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var id in root.DescendantNodes().OfType<IdentifierNameSyntax>())
+        foreach (var (name, at) in NamesIn(root))
         {
-            var name = id.Name;
-
             // What the engine itself links - its functions and the standard library it opens -
             // comes from the stubs, never from a Lua version's list: the engine opens a subset.
             if (schemaProvider.DeclaredGlobalNames.Contains(name)) continue;
             if (locallyBound.Contains(name)) continue;
             if (!luaGlobalsByName.TryGetValue(name, out var defUris)) continue;
+            // if Definitions then Definitions() end: the script does without it.
+            if (at is IdentifierNameSyntax identifier && LuaFileNames.IsCheckedFor(identifier)) continue;
             // No warning if at least one defining file is in the transitive require closure.
             if (defUris.Any(requiredUris.Contains)) continue;
             if (holders is not null && defUris.Any(uri => holders.Overlaps(requirers.OfOrSelf(uri)))) continue;
             if (holders is not null && (heldNames ??= NamesDefinedIn(index, holders)).Contains(name)) continue;
 
             if (!warned.Add(name)) continue;
+            // The index holds the names a file defines when it loads. One that a function or a condition
+            // assigns is there once that code has run, so it is no missing require either.
+            if (stateUris.Value.Any(uri => files.Of(uri)?.Gives.Contains(name) == true)) continue;
+            if (gameLoadsMore.Value && defUris.Any(uri =>
+                    LuaRequireResolver.GamePathOf(uri) is { } path && names.IsOfTheGame(path))) continue;
 
+            // By path: the order the files were indexed in differs from start to start.
+            defUris.Sort(StringComparer.OrdinalIgnoreCase);
             var filename = Path.GetFileNameWithoutExtension(defUris[0]);
 
-            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaGlobalNotRequired, id.GetLocation(),
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaGlobalNotRequired, at.GetLocation(),
                     messages.Format("LuaGlobalScope_DefinedInNotRequired", name, filename)) with
                 {
                     Data = AddRequireData(defUris, index, insertAt)
@@ -158,22 +188,27 @@ internal static class LuaGlobalScopeAnalyzer
 
     /// <summary>
     ///     Where a new <c>require</c> goes: on the line after the script's last top-level
-    ///     <c>require</c>, at the end of that line behind a line break when nothing follows it, and at
-    ///     the top of a script that has none.
+    ///     <c>require</c>, right behind it on a line of its own when another statement or a comment of
+    ///     more lines starts on its line or the text ends there, and at the top of a script that has
+    ///     none. A returned <c>require</c> is no place: nothing may follow a <c>return</c>.
     /// </summary>
     private static RequireInsertion InsertionPoint(SyntaxTree tree, List<RequireCall> requireCalls)
     {
-        var ends = requireCalls
+        var last = requireCalls
             .Select(r => r.Node.Ancestors().OfType<StatementSyntax>().FirstOrDefault())
-            .Where(statement => statement?.Parent?.Parent is CompilationUnitSyntax)
-            .Select(statement => statement!.GetLocation().GetLineSpan().EndLinePosition)
-            .ToList();
-        if (ends.Count == 0) return new RequireInsertion(0, 0, "");
+            .Where(statement => statement is not ReturnStatementSyntax &&
+                                statement?.Parent?.Parent is CompilationUnitSyntax)
+            .MaxBy(statement => statement!.Span.End);
+        if (last is null) return new RequireInsertion(0, 0, "");
 
-        var last = ends.MaxBy(end => end.Line);
-        return last.Line + 1 < tree.GetText().Lines.Count
-            ? new RequireInsertion(last.Line + 1, 0, "")
-            : new RequireInsertion(last.Line, last.Character, "\n");
+        var end = last.GetLocation().GetLineSpan().EndLinePosition;
+        var lines = tree.GetText().Lines;
+        var behind = lines[end.Line].ToString()[end.Character..].TrimStart(' ', '\t', ';');
+        var lineEnds = behind.Length == 0 || (behind.StartsWith("--", StringComparison.Ordinal) &&
+                                              !behind.StartsWith("--[", StringComparison.Ordinal));
+        return lineEnds && end.Line + 1 < lines.Count
+            ? new RequireInsertion(end.Line + 1, 0, "")
+            : new RequireInsertion(end.Line, end.Character, "\n");
     }
 
     /// <summary>
@@ -207,11 +242,18 @@ internal static class LuaGlobalScopeAnalyzer
     private static HashSet<string> NamesDefinedIn(GameIndex index, HashSet<string> files)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var symbols in index.WorkspaceDefinitions.Values)
-        foreach (var s in symbols)
-            if (s is { Kind: GameSymbolKind.LuaGlobal, Origin: FileOrigin fo } && files.Contains(fo.Uri))
+        foreach (var s in LuaNamesOf(index))
+            if (s.Origin is FileOrigin fo && files.Contains(fo.Uri))
                 names.Add(s.Id);
         return names;
+    }
+
+    /// <summary>Every global the workspace's scripts define: a function, or a variable they assign.</summary>
+    private static IEnumerable<GameSymbol> LuaNamesOf(GameIndex index)
+    {
+        return index.WorkspaceDefinitions.Values.SelectMany(symbols => symbols)
+            .Where(s => s.Kind == GameSymbolKind.LuaGlobal)
+            .Concat(index.WorkspaceLuaVariables.Values.SelectMany(symbols => symbols));
     }
 
     /// <summary>The files requiring a file, transitively: the states that hold it are theirs.</summary>
@@ -256,17 +298,15 @@ internal static class LuaGlobalScopeAnalyzer
         }
     }
 
-    // Returns a map: LuaGlobal name -> list of defining file URIs.
+    // Returns a map: a global's name -> list of defining file URIs.
     // Only includes globals from shared files (Tier 1 libraries and Tier 2 dependencies).
     // Standalone files' globals are excluded to prevent cross-sandbox bleed.
     private static Dictionary<string, List<string>> BuildLuaGlobalsMap(
         GameIndex index, string documentUri, IReadOnlySet<string> sharedUris)
     {
         var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var symbols in index.WorkspaceDefinitions.Values)
-        foreach (var sym in symbols)
+        foreach (var sym in LuaNamesOf(index))
         {
-            if (sym.Kind != GameSymbolKind.LuaGlobal) continue;
             if (sym.Origin is not FileOrigin fo) continue;
             if (string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase)) continue;
             if (!sharedUris.Contains(fo.Uri)) continue;
@@ -283,70 +323,120 @@ internal static class LuaGlobalScopeAnalyzer
     // ── phase 4: unused require ───────────────────────────────────────────────
 
     /// <summary>
-    ///     Reports each <c>require</c> no used global needs, and returns the files they load. A used
-    ///     global counts for the require that reaches a file defining it in the fewest steps, and for
-    ///     each of them on a tie, so removing every reported require together keeps every global the
-    ///     script uses in its state.
+    ///     The functions the game calls by name in a script of this one's kind, such as the story
+    ///     library's <c>Story_Event_Trigger</c>: in use without the script naming them, unless the
+    ///     script defines its own.
+    /// </summary>
+    private static Func<string, bool> NamesTheGameCalls(SyntaxNode root, string documentUri,
+        ILuaApiSchemaProvider schemaProvider)
+    {
+        var own = root.DescendantNodes().OfType<FunctionDeclarationStatementSyntax>()
+            .Select(f => f.Name).OfType<SimpleFunctionNameSyntax>().Select(n => n.Name.Text)
+            .ToHashSet(StringComparer.Ordinal);
+        var kinds = LuaFileClassifier.KindsOf(documentUri);
+        return name => !own.Contains(name) &&
+                       schemaProvider.GetEntryPoint(name) is { Caller: LuaEntryPointCaller.ENGINE } entryPoint &&
+                       string.Equals(entryPoint.Name, name, StringComparison.Ordinal) &&
+                       (kinds is null || entryPoint.Kinds.Any(kinds.Contains));
+    }
+
+    /// <summary>
+    ///     Reports each <c>require</c> no global in use needs, and returns the files they load. A global
+    ///     in use counts for the require that reaches a file defining it in the fewest steps, and for
+    ///     each of them on a tie, so removing every reported require together keeps every such global in
+    ///     the script's state. A global a file still required takes from the state counts as in use too.
+    ///     A require whose value the script uses is never reported, nor one that alone loads a library
+    ///     the project does not contain while a name in use has no known source: it may be that library.
     /// </summary>
     private static HashSet<string> EmitUnusedRequireDiagnostics(
+        string documentUri,
         List<RequireCall> requireCalls,
-        HashSet<string> usedIdentifiers,
+        LuaFileNames ownNames,
+        Func<string, bool> calledByGame,
+        IReadOnlySet<string> engineNames,
         GameIndex index,
-        Func<string, SyntaxTree?> treeOf,
+        LuaIndexedFileNames files,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
-        var required = requireCalls
-            .Where(r => r.ResolvedUri is not null)
-            .Select(r => r.ResolvedUri!)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var resolved = requireCalls.Where(r => r.ResolvedUri is not null).ToList();
+        var unused = resolved.Select(r => r.ResolvedUri!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var loads = unused.ToDictionary(uri => uri,
+            uri => LuaTransitiveRequireResolver.GetDistances(uri, index.Documents), StringComparer.OrdinalIgnoreCase);
 
-        // For each required file, the used globals it brings and in how few steps; for each global, the fewest.
-        var reach = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
-        var loads = new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase);
-        var closest = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var uri in required)
+        unused.ExceptWith(resolved.Where(r => r.ValueUsed).Select(r => r.ResolvedUri!));
+        unused.ExceptWith(Bringing(InUse, files.DefinedIn));
+        // The index holds a file's functions, task forces and top-level assignments. What one of its
+        // functions assigns and what it adds to a table is read off its parse, and only where a require
+        // would be reported.
+        if (unused.Count > 0) unused.ExceptWith(Bringing(InUse, files.GivenBy));
+
+        var ownModules = requireCalls.Where(r => r.ResolvedUri is null)
+            .Select(r => LuaIndexedFileNames.Unread(r.Arg)).ToList();
+        for (var before = 0; unused.Count > 0 && unused.Count != before;)
         {
-            var brings = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var distances = LuaTransitiveRequireResolver.GetDistances(uri, index.Documents);
-            loads[uri] = distances.Keys.ToList();
-            foreach (var (file, steps) in distances)
-            {
-                if (!index.Documents.TryGetValue(file, out var doc)) continue;
-                foreach (var symbol in doc.Symbols)
-                {
-                    if (symbol.Kind != GameSymbolKind.LuaGlobal || !usedIdentifiers.Contains(symbol.Id)) continue;
-                    if (!brings.TryGetValue(symbol.Id, out var known) || steps < known) brings[symbol.Id] = steps;
-                }
-            }
-
-            reach[uri] = brings;
-            foreach (var (name, steps) in brings)
-                if (!closest.TryGetValue(name, out var known) || steps < known)
-                    closest[name] = steps;
+            before = unused.Count;
+            var loaded = loads.Where(l => !unused.Contains(l.Key)).SelectMany(l => l.Value.Keys)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var given = loaded.SelectMany(files.GivenBy).Concat(files.DefinedIn(documentUri))
+                .Concat(ownNames.Gives).Concat(ownModules).ToHashSet(StringComparer.Ordinal);
+            var takers = loaded.Select(files.Of).OfType<LuaFileNames>().ToList();
+            var known = unused.SelectMany(uri => loads[uri].Keys).SelectMany(files.GivenBy).Concat(given)
+                .ToHashSet(StringComparer.Ordinal);
+            var ofUnknownSource = takers.Append(ownNames).SelectMany(file => file.Needed)
+                .Any(name => !known.Contains(name) && !engineNames.Contains(name));
+            unused.ExceptWith(Bringing(
+                name => !given.Contains(name) &&
+                        (LuaIndexedFileNames.IsUnread(name) ? ofUnknownSource : takers.Any(t => t.Needs(name))),
+                files.GivenBy));
         }
 
-        var unused = required
-            .Where(uri => !reach[uri].Any(brought => brought.Value == closest[brought.Key]))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        // The index holds a file's functions, task forces and top-level assignments. A value one of its
-        // functions assigns is read off its parse, and only for a require that would be reported.
-        unused.RemoveWhere(uri => loads[uri].Select(treeOf).OfType<SyntaxTree>()
-            .Any(tree => LuaGlobalWrites.AssignedIn(tree).Any(usedIdentifiers.Contains)));
-
-        foreach (var (arg, resolvedUri, callNode) in requireCalls)
-        {
-            if (resolvedUri is null || !unused.Contains(resolvedUri)) continue;
-
-            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaUnusedRequire, callNode.GetLocation(),
-                    messages.Format("LuaGlobalScope_UnusedRequire", arg)) with
+        foreach (var call in resolved.Where(r => unused.Contains(r.ResolvedUri!)))
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaUnusedRequire, call.Node.GetLocation(),
+                    messages.Format("LuaGlobalScope_UnusedRequire", call.Arg)) with
                 {
                     Tags = new Container<LspDiagnosticTag>(LspDiagnosticTag.Unnecessary)
                 });
-        }
 
         return unused;
+
+        bool InUse(string name)
+        {
+            return ownNames.Takes(name) || calledByGame(name);
+        }
+
+        // Each block of statements by itself, against the requires that have run whenever it runs: one in
+        // a function may never run and replaces none outside of it.
+        IEnumerable<string> Bringing(Func<string, bool> inUse, Func<string, IEnumerable<string>> namesIn)
+        {
+            var namesInUse = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            return resolved.GroupBy(r => r.Block).SelectMany(block => BringingAName(
+                resolved.Where(r => r.RunsWith(block.First())).Select(r => r.ResolvedUri!)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(uri => uri, uri => loads[uri]),
+                file => namesInUse.TryGetValue(file, out var names)
+                    ? names
+                    : namesInUse[file] = namesIn(file).Where(inUse).Distinct().ToList()));
+        }
+    }
+
+    /// <summary>
+    ///     The required files that bring a name in use in the fewest steps, each of them on a tie.
+    /// </summary>
+    /// <param name="loads">Each required file with every file it loads and the steps to it.</param>
+    /// <param name="namesInUse">The names a file gives that are in use, each once.</param>
+    private static IEnumerable<string> BringingAName(
+        Dictionary<string, IReadOnlyDictionary<string, int>> loads,
+        Func<string, IEnumerable<string>> namesInUse)
+    {
+        var closest = new Dictionary<string, (int Steps, List<string> Required)>(StringComparer.Ordinal);
+        foreach (var (required, distances) in loads)
+        foreach (var (file, steps) in distances)
+        foreach (var name in namesInUse(file))
+            if (!closest.TryGetValue(name, out var known) || steps < known.Steps)
+                closest[name] = (steps, [required]);
+            else if (steps == known.Steps)
+                known.Required.Add(required);
+
+        return closest.Values.SelectMany(c => c.Required);
     }
 
     // ── phase 5: cyclic require ───────────────────────────────────────────────
@@ -386,7 +476,7 @@ internal static class LuaGlobalScopeAnalyzer
             if (!sharedUris.Contains(uri)) continue;
             if (index.Documents.TryGetValue(uri, out var doc))
                 foreach (var sym in doc.Symbols)
-                    if (sym.Kind == GameSymbolKind.LuaGlobal)
+                    if (sym.Kind.IsLuaName())
                         requiredGlobalNames.Add(sym.Id);
         }
 
@@ -421,15 +511,19 @@ internal static class LuaGlobalScopeAnalyzer
         // A require the script needs nothing from is still covered by every other one.
         var used = resolved.Where(r => !unusedUris.Contains(r.ResolvedUri!)).ToList();
 
-        foreach (var (arg, resolvedUri, callNode) in resolved)
+        // Removing a require whose value the script uses would take the value with it.
+        foreach (var call in resolved.Where(r => !r.ValueUsed))
         {
             // resolvedUri is non-null here: `resolved` was filtered by r.ResolvedUri is not null.
-            var thisUri = resolvedUri!;
+            var thisUri = call.ResolvedUri!;
 
-            // Compute the transitive closure of every OTHER direct require.
-            var covering = unusedUris.Contains(thisUri) ? resolved : used;
+            // Compute the transitive closure of every OTHER direct require that has run whenever this one
+            // runs: a require in a function may never run and covers none outside of it.
+            var covering = (unusedUris.Contains(thisUri) ? resolved : used)
+                .Where(r => !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase) &&
+                            r.RunsWith(call))
+                .ToList();
             var otherUris = covering
-                .Where(r => !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.ResolvedUri!)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -440,26 +534,21 @@ internal static class LuaGlobalScopeAnalyzer
 
             // Covered only under another spelling, this require runs the file again: that is the
             // two-spellings finding, not a redundant one.
-            var others = requireCalls.Where(r =>
-                (unusedUris.Contains(thisUri) || r.ResolvedUri is null || !unusedUris.Contains(r.ResolvedUri)) &&
-                !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase));
-            if (!SpellingsInChain(others, index.Documents).TryGetValue(thisUri, out var spellings) ||
-                !spellings.Contains(arg))
+            if (!SpellingsInChain(covering, index.Documents).TryGetValue(thisUri, out var spellings) ||
+                !spellings.Contains(call.Arg))
                 continue;
 
             // Find which direct require already covers this one (for the message).
-            var coveringArg = covering
-                .Where(r => !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase))
-                .FirstOrDefault(r =>
-                {
-                    var t = LuaTransitiveRequireResolver.GetTransitiveDependencies(
-                        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { r.ResolvedUri! },
-                        index.Documents);
-                    return t.Contains(thisUri);
-                })!.Arg;
+            var coveringArg = covering.First(r =>
+            {
+                var t = LuaTransitiveRequireResolver.GetTransitiveDependencies(
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { r.ResolvedUri! },
+                    index.Documents);
+                return t.Contains(thisUri);
+            }).Arg;
 
-            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaRedundantRequire, callNode.GetLocation(),
-                messages.Format("LuaGlobalScope_RedundantRequire", arg, coveringArg)));
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaRedundantRequire, call.Node.GetLocation(),
+                messages.Format("LuaGlobalScope_RedundantRequire", call.Arg, coveringArg)));
         }
     }
 
@@ -471,17 +560,21 @@ internal static class LuaGlobalScopeAnalyzer
     {
         // Key: the file and the name exactly as written. The game remembers a required file by that
         // name, so only the same spelling is a duplicate that does nothing; another spelling runs the
-        // file again and is the two-spellings finding.
-        var seen = new Dictionary<(string File, string Name), RequireCall>();
+        // file again and is the two-spellings finding. A call in a function may never have run, so it
+        // makes none outside of it a duplicate.
+        var seen = new Dictionary<(string File, string Name), List<RequireCall>>();
 
         foreach (var rc in requireCalls)
         {
             var key = (rc.ResolvedUri?.ToLowerInvariant() ?? string.Empty, rc.Arg);
-            if (!seen.TryGetValue(key, out var first))
+            if (!seen.TryGetValue(key, out var earlier)) seen[key] = earlier = [];
+            if (earlier.FirstOrDefault(call => call.RunsWith(rc)) is not { } first)
             {
-                seen[key] = rc;
+                earlier.Add(rc);
                 continue;
             }
+
+            if (rc.ValueUsed) continue;
 
             var firstLine = first.Node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaDuplicateRequire, rc.Node.GetLocation(),
@@ -548,9 +641,8 @@ internal static class LuaGlobalScopeAnalyzer
         var names = new HashSet<string>(StringComparer.Ordinal);
 
         // 1. Globals declared in this file (from the workspace index).
-        foreach (var syms in index.WorkspaceDefinitions.Values)
-        foreach (var s in syms)
-            if (s is { Kind: GameSymbolKind.LuaGlobal, Origin: FileOrigin fo } &&
+        foreach (var s in LuaNamesOf(index))
+            if (s.Origin is FileOrigin fo &&
                 string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase))
                 names.Add(s.Id);
 
@@ -563,11 +655,13 @@ internal static class LuaGlobalScopeAnalyzer
         foreach (var lf in root.DescendantNodes().OfType<LocalFunctionDeclarationStatementSyntax>())
             names.Add(lf.Name.Name);
 
-        // 4. Function parameters in all function declarations (global and local).
+        // 4. Function parameters in all function declarations (global and local) and function values.
         foreach (var funcDecl in root.DescendantNodes().OfType<FunctionDeclarationStatementSyntax>())
             CollectParameterNames(funcDecl.Parameters, names);
         foreach (var localFunc in root.DescendantNodes().OfType<LocalFunctionDeclarationStatementSyntax>())
             CollectParameterNames(localFunc.Parameters, names);
+        foreach (var value in root.DescendantNodes().OfType<AnonymousFunctionExpressionSyntax>())
+            CollectParameterNames(value.Parameters, names);
 
         // 5. Loop variables: for i = 1, n and for k, v in pairs(t).
         foreach (var numeric in root.DescendantNodes().OfType<NumericForStatementSyntax>())
@@ -595,5 +689,18 @@ internal static class LuaGlobalScopeAnalyzer
 
     // ── phase 1 ───────────────────────────────────────────────────────────────
 
-    private sealed record RequireCall(string Arg, string? ResolvedUri, FunctionCallExpressionSyntax Node);
+    private sealed record RequireCall(string Arg, string? ResolvedUri, FunctionCallExpressionSyntax Node)
+    {
+        /// <summary>The call is part of a statement that uses what it returns, not a statement of its own.</summary>
+        public bool ValueUsed => Node.Parent is not ExpressionStatementSyntax;
+
+        /// <summary>The statements the call stands among: the file's, a function's or a branch's.</summary>
+        public StatementListSyntax Block { get; } = Node.Ancestors().OfType<StatementListSyntax>().First();
+
+        /// <summary>Whether this call has a part in every run of <paramref name="other" />'s block.</summary>
+        public bool RunsWith(RequireCall other)
+        {
+            return other.Node.Ancestors().Contains(Block);
+        }
+    }
 }

@@ -188,7 +188,7 @@ public sealed class LuaGameDocumentParserTest
 
         var result = await Build().ParseAsync("file:///s.lua", text, 1, TestContext.Current.CancellationToken);
 
-        var force = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal && s.Id != "TaskForce");
+        var force = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
         Assert.Equal("MainForce", force.Id);
     }
 
@@ -198,7 +198,7 @@ public sealed class LuaGameDocumentParserTest
         var result = await Build().ParseAsync("file:///s.lua", """Forces = { { "MainForce" } }""", 1,
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(["Forces"], result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+        Assert.DoesNotContain(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
     }
 
     private static LuaGameDocumentParser Build()
@@ -269,15 +269,17 @@ public sealed class LuaGameDocumentParserTest
 
     /// <summary>
     ///     A library's table, <c>MissionUtil = {}</c>, is a global the file defines, as much as a
-    ///     global function is: a script using it needs the file required.
+    ///     global function is: a script using it needs the file required. Its kind is its own, since
+    ///     the rename of a function edits calls.
     /// </summary>
     [Fact]
-    public async Task ParseAsync_TopLevelGlobalAssignment_EmitsLuaGlobalSymbol()
+    public async Task ParseAsync_TopLevelGlobalAssignment_EmitsLuaVariableSymbol()
     {
         var result = await Build().ParseAsync("file:///s.lua", "\nAetUtil = {}", 1,
             TestContext.Current.CancellationToken);
 
-        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        var sym = Assert.Single(result.Symbols, s => s.Kind.IsLuaName());
+        Assert.Equal(GameSymbolKind.LuaVariable, sym.Kind);
         Assert.Equal("AetUtil", sym.Id);
         Assert.Null(sym.TypeName);
         var origin = (FileOrigin)sym.Origin;
@@ -291,7 +293,7 @@ public sealed class LuaGameDocumentParserTest
             TestContext.Current.CancellationToken);
 
         Assert.Equal(["First", "Second"],
-            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaVariable).Select(s => s.Id));
     }
 
     [Fact]
@@ -300,7 +302,7 @@ public sealed class LuaGameDocumentParserTest
         var result = await Build().ParseAsync("file:///s.lua", "AetUtil = nil\nAetUtil = {}", 1,
             TestContext.Current.CancellationToken);
 
-        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        var sym = Assert.Single(result.Symbols, s => s.Kind.IsLuaName());
         Assert.Equal(0, ((FileOrigin)sym.Origin).Line);
     }
 
@@ -310,7 +312,8 @@ public sealed class LuaGameDocumentParserTest
         var result = await Build().ParseAsync("file:///s.lua", "function Helper() end\nHelper = nil", 1,
             TestContext.Current.CancellationToken);
 
-        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        var sym = Assert.Single(result.Symbols, s => s.Kind.IsLuaName());
+        Assert.Equal(GameSymbolKind.LuaGlobal, sym.Kind);
         Assert.Equal(0, ((FileOrigin)sym.Origin).Line);
     }
 
@@ -321,7 +324,7 @@ public sealed class LuaGameDocumentParserTest
             TestContext.Current.CancellationToken);
 
         Assert.Equal(["Definitions"],
-            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+            result.Symbols.Where(s => s.Kind.IsLuaName()).Select(s => s.Id));
     }
 
     [Fact]
@@ -331,7 +334,7 @@ public sealed class LuaGameDocumentParserTest
             1, TestContext.Current.CancellationToken);
 
         Assert.Equal(["AetUtil"],
-            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+            result.Symbols.Where(s => s.Kind.IsLuaName()).Select(s => s.Id));
     }
 
     [Fact]
@@ -340,7 +343,7 @@ public sealed class LuaGameDocumentParserTest
         var result = await Build().ParseAsync("file:///s.lua", "local Cache\nCache = {}", 1,
             TestContext.Current.CancellationToken);
 
-        Assert.DoesNotContain(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        Assert.DoesNotContain(result.Symbols, s => s.Kind.IsLuaName());
     }
 
     [Fact]

@@ -73,13 +73,13 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
             yield return a;
 
         if (id == DiagnosticIds.LuaRedundantRequire)
-            yield return BuildDeleteLineAction(docUri, d,
+            yield return BuildRemoveCallAction(docUri, d,
                 _messages.Format("LuaCodeAction_RemoveRedundantRequire"));
         else if (id == DiagnosticIds.LuaDuplicateRequire)
-            yield return BuildDeleteLineAction(docUri, d,
+            yield return BuildRemoveCallAction(docUri, d,
                 _messages.Format("LuaCodeAction_RemoveDuplicateRequire"));
         else if (id == DiagnosticIds.LuaUnusedRequire)
-            yield return BuildDeleteLineAction(docUri, d,
+            yield return BuildRemoveCallAction(docUri, d,
                 _messages.Format("LuaCodeAction_RemoveUnusedRequire"));
         else if (id == DiagnosticIds.LuaGlobalNotRequired)
             foreach (var a in BuildAddRequireActions(docUri, d))
@@ -251,10 +251,12 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
 
         foreach (var name in names.Select(n => (string?)n).OfType<string>())
         {
-            var require = $"require(\"{name}\")";
+            // The name is the string a call passes, so it is written with its backslashes escaped.
+            var written = name.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            var require = $"require(\"{written}\")";
             yield return new CodeAction
             {
-                Title = _messages.Format("LuaCodeAction_AddRequire", name),
+                Title = _messages.Format("LuaCodeAction_AddRequire", written),
                 Kind = CodeActionKind.QuickFix,
                 Diagnostics = new Container<Diagnostic>(d),
                 IsPreferred = names.Count == 1,
@@ -276,11 +278,35 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         }
     }
 
-    private static CodeAction BuildDeleteLineAction(DocumentUri docUri, Diagnostic d, string title)
+    /// <summary>
+    ///     What goes with a removed call: its whole line, or only the call and the separator behind it
+    ///     when the line holds another statement.
+    /// </summary>
+    private LspRange RemovalOf(DocumentUri docUri, LspRange call)
     {
-        var line = d.Range.Start.Line;
-        var deleteRange = new LspRange(new Position(line, 0), new Position(line + 1, 0));
+        var wholeLine = new LspRange(new Position(call.Start.Line, 0), new Position(call.End.Line + 1, 0));
+        if (!_workspaceHost.TryGetOrReadFromDisk(_fileHelper, _fileHelper.NormalizeUri(docUri.ToString()), out var doc))
+            return wholeLine;
+        var lines = doc.Text.Split('\n');
+        // The finding may be older than the text.
+        if (call.End.Line >= lines.Length || call.Start.Character > lines[call.Start.Line].Length ||
+            call.End.Character > lines[call.End.Line].Length)
+            return wholeLine;
 
+        var last = lines[call.End.Line];
+        var after = last[call.End.Character..].TrimStart();
+        if (after.StartsWith(';')) after = after[1..].TrimStart();
+        var alone = string.IsNullOrWhiteSpace(lines[call.Start.Line][..call.Start.Character]) &&
+                    (after.Length == 0 ||
+                     (after.StartsWith("--", StringComparison.Ordinal) &&
+                      !after.StartsWith("--[", StringComparison.Ordinal)));
+        return alone
+            ? wholeLine
+            : new LspRange(call.Start, new Position(call.End.Line, last.Length - after.Length));
+    }
+
+    private CodeAction BuildRemoveCallAction(DocumentUri docUri, Diagnostic d, string title)
+    {
         return new CodeAction
         {
             Title = title,
@@ -291,7 +317,7 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
             {
                 Changes = new Dictionary<DocumentUri, IEnumerable<TextEdit>>
                 {
-                    [docUri] = [new TextEdit { Range = deleteRange, NewText = "" }]
+                    [docUri] = [new TextEdit { Range = RemovalOf(docUri, d.Range), NewText = "" }]
                 }
             }
         };

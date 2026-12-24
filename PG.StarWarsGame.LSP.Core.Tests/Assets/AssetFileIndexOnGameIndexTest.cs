@@ -139,6 +139,18 @@ public sealed class MergedAssetFileIndexTest
         Assert.True(idx.IsPackedAsset("DATA/ART/TEXTURES/PACKED.TGA"));
     }
 
+    [Fact]
+    public void Merge_IsGameAsset_AlsoWhereAProjectReplacesIt()
+    {
+        IAssetFileIndex idx = MergedAssetFileIndex.Merge(
+            ["data/scripts/library/pgcommands.lua", "data/scripts/library/pgbase.lua"],
+            ["data/scripts/library/pgcommands.lua", "data/scripts/library/aetbase.lua"]);
+
+        Assert.True(idx.IsGameAsset("data/scripts/library/pgbase.lua"));
+        Assert.True(idx.IsGameAsset("Data/Scripts/Library/PGCommands.lua"));
+        Assert.False(idx.IsGameAsset("data/scripts/library/aetbase.lua"));
+    }
+
     // A loose file belongs to the project that ships it, and of two projects shipping one path the
     // higher one's copy is the one read - as with every other file of a layered mod.
     [Fact]

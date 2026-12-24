@@ -15,19 +15,39 @@ internal static class LuaFileClassifier
         return uri.Contains(LibrarySegment, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The directories whose scripts a host attaches per instance and releases again - objects, the
-    // free store, plans, interventions, scoring, story - so their state can be pooled and reused.
-    // Evaluators and the libraries are loaded once and never handed to another instance.
-    private static readonly string[] s_instanceDirectories =
+    private const string EvaluatorKind = "evaluator";
+
+    // Each directory the game loads scripts from, with the kinds the schema's entry points name them by.
+    private static readonly (string Directory, string[] Kinds)[] s_directories =
     [
-        "/data/scripts/gameobject/", "/data/scripts/freestore/", "/data/scripts/ai/", "/data/scripts/interventions/",
-        "/data/scripts/miscellaneous/", "/data/scripts/story/"
+        ("/data/scripts/gameobject/", ["object"]),
+        ("/data/scripts/freestore/", ["freestore"]),
+        ("/data/scripts/ai/", ["plan", "plandefinition"]),
+        ("/data/scripts/interventions/", ["plan", "plandefinition"]),
+        ("/data/scripts/miscellaneous/", ["scoring"]),
+        ("/data/scripts/story/", ["story"]),
+        ("/data/scripts/evaluators/", [EvaluatorKind])
     ];
 
+    /// <summary>
+    ///     A script a host attaches per instance and releases again - objects, the free store, plans,
+    ///     interventions, scoring, story - so its state can be pooled and reused. Evaluators and the
+    ///     libraries are loaded once and never handed to another instance.
+    /// </summary>
     public static bool IsInstanceScriptUri(string uri)
     {
+        return KindsOf(uri) is { } kinds && !kinds.Contains(EvaluatorKind);
+    }
+
+    /// <summary>
+    ///     The kinds of script (<see cref="Schema.LuaEntryPoint.Kinds" />) the game runs a file as, by its
+    ///     directory; null for a library, which runs in the script requiring it, and for any other file.
+    /// </summary>
+    public static IReadOnlyList<string>? KindsOf(string uri)
+    {
         var normalized = GamePaths.Forward(Uri.UnescapeDataString(uri));
-        return s_instanceDirectories.Any(d => normalized.Contains(d, StringComparison.OrdinalIgnoreCase));
+        return s_directories
+            .FirstOrDefault(d => normalized.Contains(d.Directory, StringComparison.OrdinalIgnoreCase)).Kinds;
     }
 
     public static IReadOnlySet<string> GetSharedUris(IReadOnlyDictionary<string, DocumentIndex> documents)

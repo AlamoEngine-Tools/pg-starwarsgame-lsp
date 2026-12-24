@@ -1701,8 +1701,11 @@ public static class DiagnosticIds
     /// <summary>A global the script uses from a library or dependency file it does not require.</summary>
     /// <remarks>
     ///     A file the script requires counts with every file it requires in turn. Names the game itself provides
-    ///     are never reported, nor names the script defines. Each name is reported once, and the finding names the
-    ///     file that defines it.
+    ///     are never reported, nor names the script defines or a required file assigns in a function, nor a name
+    ///     the script only uses after checking for it, as in <c>if Definitions then Definitions() end</c>. Where
+    ///     the script loads a library only the game holds, that library may load any file the game ships, so no
+    ///     name of a project's copy of such a file is reported. Each name is reported once, and the finding names
+    ///     the file that defines it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalNotRequired = new(DiagnosticGroup.Structure, 19);
@@ -1720,7 +1723,10 @@ public static class DiagnosticIds
     ///     A used global counts for the <c>require</c> that reaches a file defining it in the fewest
     ///     steps, the file required counting as one step and each file it requires in turn as one more,
     ///     and for each of them on a tie. A hint, since the file may be required for what it does when
-    ///     it runs.
+    ///     it runs. A function the game calls by name in a script of that kind counts as used, as does
+    ///     one a string names and a global a required file takes without requiring its file. A
+    ///     <c>require</c> whose value the script uses is never reported, nor one that loads a library
+    ///     the project does not contain while a name in use may come from there.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaUnusedRequire = new(DiagnosticGroup.Structure, 21);

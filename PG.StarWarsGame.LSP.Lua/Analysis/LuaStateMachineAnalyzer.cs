@@ -47,7 +47,7 @@ public sealed record LuaStateMachineContract(
             .Select(documents.GetValueOrDefault)
             .OfType<DocumentIndex>()
             .SelectMany(d => d.Symbols)
-            .Where(s => s.Kind == GameSymbolKind.LuaGlobal)
+            .Where(s => s.Kind.IsLuaName())
             .Select(s => s.Id)
             .ToHashSet(StringComparer.Ordinal);
         return new LuaStateMachineContract(Holds("pgstatemachine.lua", HasMachineContract),

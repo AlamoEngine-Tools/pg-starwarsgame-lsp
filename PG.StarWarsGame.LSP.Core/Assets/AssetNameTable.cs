@@ -145,6 +145,12 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
         return listing.IsPackedAsset(path);
     }
 
+    /// <summary>Whether the game ships a file at <paramref name="path" />, also where a project replaces it.</summary>
+    public bool IsOfTheGame(string path)
+    {
+        return listing.IsGameAsset(path);
+    }
+
     /// <summary>
     ///     The rank of the project <paramref name="path" /> comes from, the highest of several; none for a file
     ///     the game ships or one no project declares the folder of.

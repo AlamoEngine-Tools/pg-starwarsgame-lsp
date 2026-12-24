@@ -835,9 +835,17 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   so the library is reported as unused and the other `require` stays. An unused `require` is faded, and
   Remove unused require deletes it
   ([#557](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/557))
+- **Needed `require` called unused** - a `require` had a finding although the script needed it: for a function
+  named in a string, for what the file adds to another library's table, for a name another required file takes
+  from it, or for a game library outside the project that it loads. None of them is reported any more
+  ([#557](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/557))
+- **Loaded library called not required** - in a mod with its own copy of a game library such as
+  `PGCommands`, a script that loads it through a library only the game holds, such as `PGTaskForce`, had a
+  finding on every function it used from it
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 - **A library's tables and variables** - a name a file assigns at its top level, such as a library's table,
-  was not a global of that file, and using one without its `require` got no finding. A loop variable, or a
-  global the script assigns itself, is the script's own and never a library's
+  was not a global of that file, and using one without its `require` got no finding. A loop variable, a global
+  the script assigns itself and a name it checks for first, as in `if Definitions then`, get none
   ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 - **Tag values reported as too long at 8,192 bytes** - a list or AI equation of 8,192 bytes or more was
   reported as stopping the game from starting, and the game loads it. A value is reported from 65,536 bytes,

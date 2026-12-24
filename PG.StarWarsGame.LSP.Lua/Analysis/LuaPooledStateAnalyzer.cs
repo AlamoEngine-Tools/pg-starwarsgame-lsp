@@ -149,16 +149,6 @@ internal static class LuaGlobalWrites
                         i < assignment.EqualsValues.Values.Count ? assignment.EqualsValues.Values[i] : null);
     }
 
-    /// <summary>The globals a file assigns, at file level or in a function.</summary>
-    public static IEnumerable<string> AssignedIn(SyntaxTree tree)
-    {
-        var script = new Script([tree]);
-        return tree.GetRoot().DescendantNodes().OfType<AssignmentStatementSyntax>()
-            .SelectMany(assignment => assignment.Variables).OfType<IdentifierNameSyntax>()
-            .Where(name => script.GetVariable(name) is { Kind: VariableKind.Global })
-            .Select(name => name.Name);
-    }
-
     /// <summary>The parameters and locals declared anywhere in a function, nested functions included.</summary>
     public static IReadOnlySet<string> Locals(SyntaxNode function)
     {

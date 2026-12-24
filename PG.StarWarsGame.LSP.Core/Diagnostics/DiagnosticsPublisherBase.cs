@@ -432,6 +432,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         var crossDocInputsChanged = last is null
                                     || !ReferenceEquals(last.WorkspaceDefinitions, index.WorkspaceDefinitions)
                                     || !ReferenceEquals(last.WorkspaceReferences, index.WorkspaceReferences)
+                                    || !ReferenceEquals(last.WorkspaceLuaVariables, index.WorkspaceLuaVariables)
                                     || !ReferenceEquals(last.WorkspaceGroupMemberships, index.WorkspaceGroupMemberships)
                                     || !ReferenceEquals(last.WorkspaceNameHashes, index.WorkspaceNameHashes)
                                     || !ReferenceEquals(last.Baseline, index.Baseline)

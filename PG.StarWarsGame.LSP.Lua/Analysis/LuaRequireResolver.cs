@@ -27,6 +27,10 @@ internal static class LuaRequireResolver
     private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
         Dictionary<string, List<DocumentIndex>>> s_byGamePath = new();
 
+    // The spelling the scripts of a snapshot require each file by, built once per snapshot as well.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
+        Dictionary<string, string>> s_spellings = new();
+
     public static string? Resolve(string requireArg, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var byGamePath = s_byGamePath.GetValue(documents, Index);
@@ -63,16 +67,24 @@ internal static class LuaRequireResolver
     /// </summary>
     public static string? SpellingFor(string documentUri, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
-        var used = documents.Values
+        return s_spellings.GetValue(documents, Spellings).GetValueOrDefault(documentUri) ??
+               NameFor(documentUri, documents);
+    }
+
+    /// <summary>The spelling each required file is required by most, the first by name among equals.</summary>
+    private static Dictionary<string, string> Spellings(IReadOnlyDictionary<string, DocumentIndex> documents)
+    {
+        return documents.Values
             .Where(doc => !doc.RequireArgs.IsDefaultOrEmpty)
             .SelectMany(doc => doc.RequireArgs)
-            .Where(arg => string.Equals(Resolve(arg, documents), documentUri, StringComparison.OrdinalIgnoreCase))
             .GroupBy(arg => arg, StringComparer.Ordinal)
-            .OrderByDescending(spelling => spelling.Count())
-            .ThenBy(spelling => spelling.Key, StringComparer.Ordinal)
-            .Select(spelling => spelling.Key)
-            .FirstOrDefault();
-        return used ?? NameFor(documentUri, documents);
+            .Select(uses => (Name: uses.Key, Count: uses.Count(), Uri: Resolve(uses.Key, documents)))
+            .Where(spelling => spelling.Uri is not null)
+            .GroupBy(spelling => spelling.Uri!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(file => file.Key, file => file
+                .OrderByDescending(spelling => spelling.Count)
+                .ThenBy(spelling => spelling.Name, StringComparer.Ordinal)
+                .First().Name, StringComparer.OrdinalIgnoreCase);
     }
 
     private static Dictionary<string, List<DocumentIndex>> Index(IReadOnlyDictionary<string, DocumentIndex> documents)
@@ -89,10 +101,12 @@ internal static class LuaRequireResolver
         return byGamePath;
     }
 
-    // Every script directory lies under Data/Scripts of its layer, so a document's path from the
-    // game folder starts there. One outside Data/Scripts is reached by no search path the tool can
-    // place, and is left out.
-    private static string? GamePathOf(string documentUri)
+    /// <summary>
+    ///     The document's path from the game folder. Every script directory lies under
+    ///     <c>Data/Scripts</c> of its layer, so the path starts there. Null for a document outside of it:
+    ///     no search path the tool can place reaches one.
+    /// </summary>
+    public static string? GamePathOf(string documentUri)
     {
         var at = documentUri.IndexOf(ScriptsRoot, StringComparison.OrdinalIgnoreCase);
         return at < 0 ? null : Uri.UnescapeDataString(documentUri[(at + 1)..]);

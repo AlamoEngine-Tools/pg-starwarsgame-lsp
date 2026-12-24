@@ -25,19 +25,21 @@ public sealed class MergedAssetFileIndex : IAssetFileIndex
 
     // The project each workspace path comes from; empty for a catalog merged without projects.
     private readonly ImmutableDictionary<string, int> _layerOf;
+    private readonly ImmutableHashSet<string> _gamePaths;
     private readonly ImmutableHashSet<string> _packedPaths;
     private readonly ImmutableHashSet<string> _paths;
 
     public MergedAssetFileIndex(IEnumerable<string> paths)
         : this(paths.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase), ImmutableHashSet<string>.Empty,
-            ImmutableDictionary<string, int>.Empty)
+            ImmutableHashSet<string>.Empty, ImmutableDictionary<string, int>.Empty)
     {
     }
 
-    private MergedAssetFileIndex(ImmutableHashSet<string> all, ImmutableHashSet<string> packed,
-        ImmutableDictionary<string, int> layerOf)
+    private MergedAssetFileIndex(ImmutableHashSet<string> all, ImmutableHashSet<string> game,
+        ImmutableHashSet<string> packed, ImmutableDictionary<string, int> layerOf)
     {
         _paths = all;
+        _gamePaths = game;
         _packedPaths = packed;
         _layerOf = layerOf;
         _byExtension = BucketByExtension(all);
@@ -65,6 +67,11 @@ public sealed class MergedAssetFileIndex : IAssetFileIndex
     public bool IsPackedAsset(string normalisedPath)
     {
         return _packedPaths.Contains(normalisedPath);
+    }
+
+    public bool IsGameAsset(string normalisedPath)
+    {
+        return _gamePaths.Contains(normalisedPath);
     }
 
     public int? LayerRankOf(string normalisedPath)
@@ -153,6 +160,6 @@ public sealed class MergedAssetFileIndex : IAssetFileIndex
         var packed = baseline
             .Where(p => !workspace.Contains(p))
             .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
-        return new MergedAssetFileIndex(baseline.Union(workspace), packed, layerOf);
+        return new MergedAssetFileIndex(baseline.Union(workspace), baseline, packed, layerOf);
     }
 }
