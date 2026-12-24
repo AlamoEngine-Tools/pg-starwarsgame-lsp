@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -27,11 +28,20 @@ internal static class LuaRequireResolver
     private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
         Dictionary<string, List<DocumentIndex>>> s_byGamePath = new();
 
+    // What each name loads in a snapshot. One analysis asks for every require of the project several times.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
+        ConcurrentDictionary<string, string?>> s_resolved = new();
+
     // The spelling the scripts of a snapshot require each file by, built once per snapshot as well.
     private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
         Dictionary<string, string>> s_spellings = new();
 
     public static string? Resolve(string requireArg, IReadOnlyDictionary<string, DocumentIndex> documents)
+    {
+        return s_resolved.GetOrCreateValue(documents).GetOrAdd(requireArg, Find, documents);
+    }
+
+    private static string? Find(string requireArg, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var byGamePath = s_byGamePath.GetValue(documents, Index);
         foreach (var candidate in LuaScriptLookup.Candidates(requireArg))

@@ -70,7 +70,8 @@ public static class ProjectIndexSerializer
                     : doc.GroupMemberships.Select(SerializedDocumentGroupMembership.FromRuntime).ToArray(),
                 LayerRank = doc.LayerRank,
                 LayerName = doc.LayerName,
-                ParserState = parserState ?? []
+                ParserState = parserState ?? [],
+                ComputedRequires = [.. doc.ComputedRequires]
             }
         };
     }
@@ -112,6 +113,6 @@ public static class ProjectIndexSerializer
                 .ToImmutableArray(),
             d.LayerRank,
             d.LayerName
-        );
+        ) { ComputedRequires = [.. d.ComputedRequires] };
     }
 }

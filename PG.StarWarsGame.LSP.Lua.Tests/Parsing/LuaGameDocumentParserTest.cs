@@ -658,6 +658,37 @@ public sealed class LuaGameDocumentParserTest
         Assert.Equal("eawx-std/ModContentLoader", result.RequireArgs[1]);
     }
 
+    // ── ComputedRequires ──────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("require(name)", "*")]
+    [InlineData("require(info.Library)", "*")]
+    [InlineData("require(\"plugins/\" .. name)", "plugins/*")]
+    [InlineData("require(self.folder .. \"/\" .. name .. \"/init\")", "*/*/init")]
+    [InlineData("require((\"plugins/\" .. first) .. second)", "plugins/*")]
+    [InlineData("require(\"plugins/\" .. tostring(id) .. (\"/\" .. \"init\"))", "plugins/*/init")]
+    [InlineData("require(\"plugins\\\\\" .. name)", "plugins/*")]
+    [InlineData("require(\"plugins/\" .. \"init\")", "plugins/init")]
+    public async Task ParseAsync_ComputedRequire_IsKeptWithAStarForEachUnknownPart(string text, string expected)
+    {
+        var result = await Build().ParseAsync("file:///s.lua", text, 1, TestContext.Current.CancellationToken);
+
+        Assert.Equal([expected], result.ComputedRequires);
+        Assert.Empty(result.RequireArgs);
+    }
+
+    [Theory]
+    [InlineData("require(\"PGBase\")")]
+    [InlineData("require \"PGBase\"")]
+    [InlineData("require()")]
+    [InlineData("load(\"plugins/\" .. name)")]
+    public async Task ParseAsync_NoComputedRequire_KeepsNone(string text)
+    {
+        var result = await Build().ParseAsync("file:///s.lua", text, 1, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.ComputedRequires);
+    }
+
     // ── a global function's doc comment ──────────────────────────────────────
 
     [Fact]
