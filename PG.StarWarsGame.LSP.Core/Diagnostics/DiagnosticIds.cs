@@ -464,7 +464,8 @@ public static class DiagnosticIds
     ///     <para>
     ///         Reported wherever a tag holds one or more enum members by name, with one finding on each unknown
     ///         name. Letter case is ignored. A tag limited to some groups of its enum accepts only the members of
-    ///         those groups and the members in no group.
+    ///         those groups and the members in no group. <c>Projectile_Combat_Mod</c> is checked on its first name
+    ///         only, the one the game reads.
     ///     </para>
     ///     <para>
     ///         An enum whose members are defined in the game's data files, such as armour or damage types, is known
@@ -1184,7 +1185,7 @@ public static class DiagnosticIds
     /// <summary>Text longer than the fixed buffer the game copies it into, so the game does not start.</summary>
     /// <remarks>
     ///     The game copies an object's name into a buffer of 128 bytes, and the value of a list-type tag into one
-    ///     of 8192 bytes, without checking the length. Text that does not fit corrupts memory while the game loads.
+    ///     of 65,536 bytes, without checking the length. Text that does not fit corrupts memory while the game loads.
     ///     The finding counts in characters, which differ from bytes for text outside ASCII.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]

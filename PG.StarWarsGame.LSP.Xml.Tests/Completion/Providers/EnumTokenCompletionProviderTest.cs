@@ -50,6 +50,16 @@ public sealed class EnumTokenCompletionProviderTest
         Assert.True(Provider.CanHandle(EnumTag(enumDef) with { ValueType = XmlValueType.NameReferenceList }));
     }
 
+    /// <summary><c>Projectile_Combat_Mod</c> names one member of <c>CombatModType</c> (#568).</summary>
+    [Fact]
+    public void CanHandle_CombatModType_True()
+    {
+        Assert.True(Provider.CanHandle(EnumTag(Enum(("COMBAT_MOD_SPEED", []))) with
+        {
+            ValueType = XmlValueType.CombatModType
+        }));
+    }
+
     [Fact]
     public void CanHandle_NoEnum_False()
     {

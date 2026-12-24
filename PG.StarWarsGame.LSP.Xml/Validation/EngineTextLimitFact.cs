@@ -9,15 +9,15 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 /// <remarks>
 ///     <para>
 ///         The engine reads XML values in place, so nothing is bounded until a value is handed to
-///         the database mapper - which copies it into a stack buffer with <c>strcpy</c> and no
-///         length. The size check next to that copy is an <c>assert</c>, so it exists in the build
-///         Petroglyph tested with and NOT in the build anyone plays. There is no truncation and no
-///         error message: the copy simply runs off the end of the buffer.
+///         the database mapper - which copies it into a fixed buffer with <c>strcpy</c> and no
+///         length. The size check next to that copy is an <c>assert</c>, present in the debug build
+///         it was read on and NOT in the build players run. There is no truncation and no error
+///         message: the copy simply runs off the end of the buffer.
 ///     </para>
 ///     <para>
-///         Measured limits, each read from the comparison immediately before the copy: a tag VALUE
-///         gets 8192 bytes and an object NAME gets 128. Both are exclusive - the check is
-///         <c>size() &lt; limit</c>.
+///         Measured limits on the shipped 64-bit build, each read from the comparison immediately
+///         before the copy: a tag VALUE gets 65,536 bytes and an object NAME gets 128. Both are
+///         exclusive - the check is <c>size() &lt; limit</c>. See <see cref="EngineTextLimits" />.
 ///     </para>
 /// </remarks>
 /// <param name="SubjectKey">The catalogue key of how the message names what was too long.</param>
