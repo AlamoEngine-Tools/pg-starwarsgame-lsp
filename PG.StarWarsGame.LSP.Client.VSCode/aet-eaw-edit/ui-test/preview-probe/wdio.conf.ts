@@ -4,6 +4,8 @@
 //
 //   AET_PROBE_OPEN=<project folder> AET_PROBE_UNIT=<game object> AET_PROBE_SCRIPT=<probe.mjs>
 //       npm run probe:preview
+//   AET_PROBE_FILE=<model or particle file>
+//                                        in place of AET_PROBE_UNIT: the file's own preview
 //   AET_PROBE_LABEL=fixed                the folder under out/, to keep two runs apart
 //   AET_PROBE_SHADERS=<folder>           the shader sources, for a run that draws with the Game renderer
 //
@@ -21,8 +23,8 @@ const open = process.env.AET_PROBE_OPEN;
 if (!open || !fs.existsSync(open)) {
     throw new Error("AET_PROBE_OPEN names no folder: set it to the project folder to open.");
 }
-if (!process.env.AET_PROBE_UNIT) {
-    throw new Error("AET_PROBE_UNIT names no unit: set it to a game object's name.");
+if (!process.env.AET_PROBE_UNIT && !process.env.AET_PROBE_FILE) {
+    throw new Error("Neither AET_PROBE_UNIT nor AET_PROBE_FILE is set: name a game object, or a file to preview.");
 }
 
 const storagePath = path.join("C:\\temp\\aet-vscode", "preview-probe");

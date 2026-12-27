@@ -1,20 +1,22 @@
-// Opens the unit's preview and hands the probe its tools: see wdio.conf.ts.
+// Opens the unit's or the file's preview and hands the probe its tools: see wdio.conf.ts.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { browser } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
+import { openInPreview } from "../specs/preview.js";
 import { inNewestWebview } from "../specs/storyGraph.js";
 import { modelShown, openUnit } from "../specs/unitPreview.js";
 
 const label = process.env.AET_PROBE_LABEL ?? "current";
 const unit = process.env.AET_PROBE_UNIT ?? "";
+const file = process.env.AET_PROBE_FILE;
 const script = process.env.AET_PROBE_SCRIPT;
 const out = path.join(import.meta.dirname, "out", label);
 
 /** What a probe works with. Everything it reads of the preview it reads through {@link Probe.page}. */
 export interface Probe {
-    /** The unit the run opened. */
+    /** The unit the run opened, or the file. */
     unit: string;
     /**
      * Runs a function inside the preview's page and returns what it returns. The function is sent as
@@ -34,7 +36,7 @@ describe("preview probe", () => {
         fs.mkdirSync(out, { recursive: true });
         const lines: string[] = [];
         const probe: Probe = {
-            unit,
+            unit: file ?? unit,
             page: (run, ...args) => browser.execute(run as never, ...args) as never,
             shot: async (name) => {
                 await browser.saveScreenshot(path.join(out, `${name}.png`));
@@ -47,7 +49,11 @@ describe("preview probe", () => {
         };
 
         await serverReady(900_000);
-        await openUnit(unit);
+        if (file === undefined) {
+            await openUnit(unit);
+        } else {
+            await openInPreview(path.resolve(file));
+        }
         try {
             await inNewestWebview(async () => {
                 await modelShown();
