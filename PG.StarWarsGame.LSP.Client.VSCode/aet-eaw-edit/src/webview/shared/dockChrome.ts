@@ -1057,6 +1057,9 @@ ${tokensCss}
         white-space: nowrap;
     }
     .data-table td.dim { color: var(--colour-muted); }
+    /* A column whose definition says its cells' characters are wanted: the one way out of the
+       table's own rule, that a drag selects no text. */
+    .data-table td.chars { user-select: text; cursor: text; }
     /* What a table that draws only the rows in view leaves out: a spacer above and below them, the
        height of the rows it stands for and nothing of a row's look. */
     .data-table tbody tr.spacer td { padding: 0; border: 0; background: none; }

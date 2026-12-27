@@ -91,6 +91,55 @@ describe("DataTable", () => {
         assert.match(html, /<td class="dim">SpaceUnit<\/td>/);
     });
 
+    /**
+     * A cell is a thing to select, so a drag over the table selects no characters. A column's
+     * definition can say that its cells' characters are wanted: asked as the table is drawn, and
+     * no where the definition says nothing.
+     */
+    describe("the characters of a cell", () => {
+        const html = table({
+            columns: [
+                {
+                    key: "name",
+                    label: "Name",
+                    cell: (r) => r.name,
+                    charactersSelectable: () => true,
+                },
+                {
+                    key: "type",
+                    label: "Type",
+                    cell: (r) => r.type,
+                    dim: true,
+                    charactersSelectable: () => false,
+                },
+                {
+                    key: "defined",
+                    label: "Defined",
+                    cell: (r) => String(r.defined),
+                },
+            ],
+        });
+
+        it("can be selected in the cells of a column whose definition says so", () => {
+            assert.equal(
+                html.match(/<td class="chars">/g)?.length,
+                ROWS.length,
+            );
+        });
+
+        it("cannot be selected where the definition says no, or says nothing", () => {
+            assert.equal(html.match(/chars/g)?.length, ROWS.length);
+            assert.equal(table().includes("chars"), false);
+        });
+
+        it("takes a text selection by the table's own rule, against the table's none", () => {
+            assert.match(
+                dockChromeCss,
+                /\.data-table td\.chars\s*\{[^}]*user-select:\s*text/,
+            );
+        });
+    });
+
     it("puts ONE row in the tab order - the selected one, else the first - and the keys move it", () => {
         assert.equal(table().match(/tabindex="0"/g)?.length, 1);
         assert.match(table(), /data-row-index="0"[^>]*tabindex="0"/);

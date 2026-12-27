@@ -26,6 +26,12 @@ export interface DataColumn<R> {
     cell: (row: R) => ReactNode;
     /** A quieter column - what a row is, beside the name that says which. */
     dim?: boolean;
+    /**
+     * Whether a drag over this column's cells selects their characters, as on a page of text. Asked
+     * as the table is drawn. No where a definition has none: a cell is a thing to select, and its
+     * characters are to be had only where the table's owner says its reader needs them.
+     */
+    charactersSelectable?: () => boolean;
     /** The column's part of the table's width while the reader has sized none; 1 when not given. */
     share?: number;
     /**
@@ -595,9 +601,7 @@ export function DataTable<R>({
                                         shown.map((c) => (
                                             <td
                                                 key={c.key}
-                                                className={
-                                                    c.dim ? "dim" : undefined
-                                                }
+                                                className={cellClass(c)}
                                             >
                                                 {c.cell(row)}
                                             </td>
@@ -668,6 +672,16 @@ export function DataTable<R>({
             )}
         </div>
     );
+}
+
+/** A cell's classes by its column's definition, or none at all. */
+function cellClass<R>(column: DataColumn<R>): string | undefined {
+    const classes = [
+        column.dim === true ? "dim" : "",
+        column.charactersSelectable?.() === true ? "chars" : "",
+    ].filter((name) => name !== "");
+
+    return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
 /**
