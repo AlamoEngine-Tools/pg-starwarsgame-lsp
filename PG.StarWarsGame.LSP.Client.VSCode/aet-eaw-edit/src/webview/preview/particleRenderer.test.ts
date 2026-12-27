@@ -11,6 +11,7 @@ import type {
     AlamoEmitterProperties,
 } from "../../protocol/modelPreview";
 import { AlamoMaterial } from "./alamoMaterial";
+import { SORT_UNIT, type SortUnit } from "./drawOrder";
 import type { TranslatedEffect } from "./fx/effect";
 import type { FxMaterialState } from "./fx/renderState";
 import {
@@ -732,6 +733,80 @@ describe("chained emitters", () => {
         assert.deepEqual(instance.drawOrder(), [0, 1]);
     });
 
+    /**
+     * Measured in the game: a system is drawn as one thing of the blended phase, sorted against the
+     * others by the distance to the centre of the box round its particles, and inside it the
+     * emitters run in their own order. So the emitters say which system they are of and their
+     * place in it, and carry no render order of their own: that would be weighed before every
+     * distance, across all the systems of a scene.
+     */
+    it("gives its emitters one sort unit and each its place in the system's order", () => {
+        const tickets = (): ParticleSystemInstance =>
+            new ParticleSystemInstance(
+                "test",
+                testSystem([
+                    emitter({
+                        name: "late",
+                        properties: properties({ priorityTicket: 1 }),
+                    }),
+                    emitter({
+                        name: "early",
+                        properties: properties({ priorityTicket: 0 }),
+                    }),
+                ]),
+            );
+        const unitOf = (instance: ParticleSystemInstance, index: number) =>
+            instance.emitterMesh(index)!.userData[SORT_UNIT] as SortUnit;
+        const one = tickets();
+        const other = tickets();
+
+        assert.deepEqual([unitOf(one, 0).rank, unitOf(one, 1).rank], [1, 0]);
+        assert.equal(unitOf(one, 0).id, unitOf(one, 1).id);
+        assert.equal(unitOf(one, 0).centre, unitOf(one, 1).centre);
+        assert.notEqual(unitOf(one, 0).id, unitOf(other, 0).id);
+        assert.deepEqual(
+            [one.emitterMesh(0)!.renderOrder, one.emitterMesh(1)!.renderOrder],
+            [0, 0],
+        );
+    });
+
+    it("keeps the unit's centre at the middle of the box round its particles, in the world", () => {
+        const space = new THREE.Group();
+        space.position.set(10, 0, 0);
+        const instance = new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    name: "rising",
+                    speed: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 5 },
+                    }),
+                    properties: properties({
+                        particlesPerSecond: 10,
+                        lifetime: 100,
+                    }),
+                }),
+            ]),
+            new Map(),
+            1,
+            null,
+            space,
+            2,
+        );
+        space.add(instance.root);
+        const centre = (
+            instance.emitterMesh(0)!.userData[SORT_UNIT] as SortUnit
+        ).centre;
+
+        // Five ticks at ten a second: particles at z 2, 1.5, 1, 0.5, 0 - drawn at twice that.
+        for (let i = 0; i < 5; i++) {
+            instance.update(0.1);
+        }
+
+        assert.deepEqual(centre.toArray(), [10, 0, 2]);
+    });
+
     /** `spawnOnDeath` is the other half: three emitters in the corpus, all explosion debris. */
     it("bursts a death child where its parent died", () => {
         const instance = new ParticleSystemInstance(
@@ -1047,13 +1122,17 @@ describe("pre-simulation", () => {
     });
 });
 
-describe("depth-sorted frozen batch", () => {
+describe("depth-sorted particles", () => {
     /**
      * Measured in the game (FoC x64, 2024 release): a FROZEN emitter with its depth-sort flag set
      * and the alpha, depth-sprite-alpha or opaque blend mode submits its baked particles sorted by
      * squared distance from the camera, descending - back to front - and re-sorts every frame
      * against the camera as it then stands. Any other mode, or the flag clear, submits them in
-     * bake order. Live particles are never sorted.
+     * bake order.
+     *
+     * An emitter that is NOT frozen sorts its particles the same way every frame it is drawn, for
+     * those three modes and the bump mode - and leaves them in the order it holds them where it is
+     * not tested against the depth buffer.
      */
     function field(
         over: Partial<AlamoEmitterProperties> = {},
@@ -1160,16 +1239,66 @@ describe("depth-sorted frozen batch", () => {
         assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
     });
 
-    it("never sorts live particles", () => {
-        const instance = field({ freezeTime: 0 });
-        fill(instance, viewFrom(100));
-        assert.deepEqual(drawnZ(instance), BAKE_ORDER);
-    });
-
     it("keeps bake order with no camera to sort against", () => {
         const instance = field();
         fill(instance, null);
         instance.update(0.1, null);
+        assert.deepEqual(drawnZ(instance), BAKE_ORDER);
+    });
+
+    it("leaves a frozen bump batch in bake order", () => {
+        const instance = field({ blendMode: "Bump" });
+        fill(instance, viewFrom(100));
+        instance.update(0.1, viewFrom(100));
+        assert.deepEqual(drawnZ(instance), BAKE_ORDER);
+    });
+
+    // A column of smoke seen from the far side drew its nearest puff first and its farthest last, so
+    // the far ones covered the near ones.
+    for (const blendMode of [
+        "Transparent",
+        "DepthTransparent",
+        "None",
+        "Bump",
+    ] as const) {
+        it(`draws the live particles of the ${blendMode} mode back to front`, () => {
+            const instance = field({ blendMode, freezeTime: 0 });
+            fill(instance, viewFrom(100));
+            assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+        });
+    }
+
+    it("re-sorts live particles every frame as the camera moves", () => {
+        const instance = field({ freezeTime: 0 });
+        fill(instance, viewFrom(100));
+        assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+
+        // No time passes: the same five, seen from the other side.
+        instance.update(0, viewFrom(-100));
+        assert.deepEqual(drawnZ(instance), [2, 1.5, 1, 0.5, 0]);
+    });
+
+    it("leaves live additive particles in the order the emitter holds them", () => {
+        const instance = field({ blendMode: "Additive", freezeTime: 0 });
+        fill(instance, viewFrom(100));
+        assert.deepEqual(drawnZ(instance), BAKE_ORDER);
+    });
+
+    it("leaves live particles unsorted with the flag clear, or where they are not depth-tested", () => {
+        for (const over of [{ depthSort: false }, { noDepthTest: true }]) {
+            const instance = field({ ...over, freezeTime: 0 });
+            fill(instance, viewFrom(100));
+            assert.deepEqual(
+                drawnZ(instance),
+                BAKE_ORDER,
+                JSON.stringify(over),
+            );
+        }
+    });
+
+    it("leaves live particles unsorted with no camera to sort against", () => {
+        const instance = field({ freezeTime: 0 });
+        fill(instance, null);
         assert.deepEqual(drawnZ(instance), BAKE_ORDER);
     });
 });

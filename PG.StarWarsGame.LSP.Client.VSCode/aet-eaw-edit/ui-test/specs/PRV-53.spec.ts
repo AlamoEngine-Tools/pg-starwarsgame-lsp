@@ -17,6 +17,8 @@ interface Sample {
     centroid: number;
     /** The distance from the anchor to the youngest live particle. */
     newest: number;
+    /** How many particles the emitter has in the air. */
+    live: number;
 }
 
 const FRAMES = 240;
@@ -122,6 +124,7 @@ describe("PRV-53", () => {
                                     newest.position.y - at.y,
                                     newest.position.z - at.z,
                                 ),
+                                live: n,
                             });
                         });
                     }
@@ -153,20 +156,26 @@ describe("PRV-53", () => {
             }
             const report = [...byEmitter].map(([emitter, rows]) => {
                 const moving = rows.filter((r) => r.speed > 0.05);
-                const range = (key: "centroid" | "newest"): [number, number] => [
-                    Math.min(...moving.map((r) => r[key])),
-                    Math.max(...moving.map((r) => r[key])),
+                // The centroid is read where the emitter is populated, at half its fullest and above:
+                // right after it starts over, the middle of its first few particles is anywhere in
+                // the volume they are born in (measured 1.46 out with nothing lagging).
+                const fullest = Math.max(...rows.map((r) => r.live));
+                const populated = moving.filter((r) => r.live >= fullest / 2);
+                const range = (key: "centroid" | "newest", of: Sample[]): [number, number] => [
+                    Math.min(...of.map((r) => r[key])),
+                    Math.max(...of.map((r) => r[key])),
                 ];
                 return {
                     emitter,
                     frames: rows.length,
                     moving: moving.length,
+                    populated: populated.length,
                     maxSpeed: Math.max(...rows.map((r) => r.speed)),
-                    centroid: range("centroid"),
-                    newest: range("newest"),
+                    centroid: range("centroid", populated),
+                    newest: range("newest", moving),
                     centroidSlope: slope(
-                        moving.map((r) => r.speed),
-                        moving.map((r) => r.centroid),
+                        populated.map((r) => r.speed),
+                        populated.map((r) => r.centroid),
                     ),
                     newestSlope: slope(
                         moving.map((r) => r.speed),
@@ -186,8 +195,14 @@ describe("PRV-53", () => {
             expect(engines).toBeDefined();
 
             // The clip moved both, and fast: about 2.0 units per display frame at the end.
+            //
+            // Not every frame has particles to measure. The clip hides each effect's proxy for a few of
+            // its frames, and an effect found shown again starts over with nothing in the air, as the
+            // game resets it: Orange, at two a second, has its first particle half a second after that.
+            // Measured 2026-12-27 at 120 display frames a second: 177 of Orange's samples moved, 234 of
+            // the Lambda Engines'.
             for (const r of [orange!, engines!]) {
-                expect(r.moving).toBeGreaterThan(200);
+                expect(r.moving).toBeGreaterThan(150);
                 expect(r.maxSpeed).toBeGreaterThan(1.5);
                 // The youngest particle is never further out than the emitter puts it (measured 5.04 at most).
                 expect(r.newest[1]).toBeLessThan(5.5);
@@ -203,6 +218,7 @@ describe("PRV-53", () => {
             expect(engines!.centroid[0]).toBeGreaterThan(0.2);
             expect(engines!.centroid[1]).toBeLessThan(1.2);
             expect(engines!.centroidSlope).toBeLessThan(0.35);
+            expect(engines!.populated).toBeGreaterThan(100);
         });
     });
 });

@@ -344,18 +344,35 @@ describe("ParticleRig", () => {
         assert.equal(instance.root.visible, false);
     });
 
-    // The file's own flag, as for a stopped system: an engine glow cuts with the engine.
-    it("cuts a system that does not leave its particles, whatever switched it off", () => {
+    // Measured in the game: an effect whose proxy is hidden stops spawning and its particles in
+    // flight live on, and no setting of the particle file is asked. The file's flag is for a system
+    // that is taken away.
+    it("lets a system a rule switched off trail away, also one whose file does not leave its particles", () => {
         const { particles } = rigWith();
         particles.addParticleSystem("fx", fire(), { origin: "model" });
         run(particles, "fx", 15);
+        const instance = particles.particleSystems.get("fx")!.instance;
 
         particles.setParticleSystemDrawn("fx", false, true);
 
-        assert.equal(
-            particles.particleSystems.get("fx")!.instance.root.visible,
-            false,
-        );
+        assert.equal(instance.root.visible, true);
+        assert.deepEqual(instance.heldBy, ["fading"]);
+    });
+
+    // Measured in the game: whether an effect's proxy is hidden is looked at once a frame, and one
+    // found shown again is reset. A switch off and on again inside one frame is never seen.
+    it("does not play a system again that was hidden and shown inside one frame", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", fire(), { origin: "model" });
+        run(particles, "fx", 15);
+        const before = particles.particleSystems.get("fx")!.instance;
+        const live = liveOf(particles, "fx");
+
+        particles.setParticleSystemDrawn("fx", false);
+        particles.setParticleSystemDrawn("fx", true);
+
+        assert.equal(particles.particleSystems.get("fx")!.instance, before);
+        assert.equal(liveOf(particles, "fx"), live);
     });
 
     // A mod's damage fire is 84 bursts over twelve seconds and then done. Ticked on a second time it
@@ -379,6 +396,7 @@ describe("ParticleRig", () => {
         particles.addParticleSystem("fx", burst(), { origin: "model" });
         run(particles, "fx", 30);
         particles.setParticleSystemDrawn("fx", false);
+        run(particles, "fx", 1);
         particles.particleSystems.get("fx")!.instance.hold("clip", true);
 
         particles.setParticleSystemDrawn("fx", true);

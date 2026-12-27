@@ -18,6 +18,7 @@ import type {
     AlamoParticleContent,
     AlamoVector3,
 } from "../../protocol/modelPreview";
+import { SORT_UNIT, type SortUnit } from "./drawOrder";
 import {
     type EmissionCursor,
     type EmissionMesh,
@@ -85,6 +86,10 @@ const IDENTITY = new THREE.Matrix4();
 const CAMERA_SCRATCH = new THREE.Vector3();
 const CAMERA_MATRIX_SCRATCH = new THREE.Matrix4();
 const WEATHER_FORWARD_SCRATCH = new THREE.Vector3();
+const BOUNDS_SCRATCH = new THREE.Vector3();
+
+/** How many systems have been made, which is where a system's sort unit takes its number from. */
+let sortUnits = 0;
 /** Measured: the scene wind enters a weather field's step at ten times the half it enters everything else at. */
 const WEATHER_WIND_FACTOR = 5;
 /** Where a weather cube sits when nothing is looking. */
@@ -644,6 +649,31 @@ class EmitterRenderer {
     }
 
     /**
+     * Grows `box` by where this emitter's particles are drawn, in the space they are simulated in.
+     * Nothing for an emitter that is switched off or holds none: measured in the game, the box a
+     * system is sorted by is the one round the particles of its emitters that have any to draw.
+     */
+    expandBounds(box: THREE.Box3): void {
+        if (!this.on) {
+            return;
+        }
+
+        const weather = this.weatherHalf > 0;
+        const count = Math.min(this.lastDrawn, this.particles.length);
+        for (let i = 0; i < count; i++) {
+            if (weather) {
+                this.weatherDrawOf(this.particles[i]);
+            }
+            const at = weather ? this.weatherDrawn : this.particles[i].position;
+            box.expandByPoint(
+                BOUNDS_SCRATCH.set(at.x, at.y, at.z).multiplyScalar(
+                    this.scaleFactor,
+                ),
+            );
+        }
+    }
+
+    /**
      * Says how many particles the stream now holds.
      *
      * A stream of none is not drawn at all: left in, it went through the renderer every frame to
@@ -1066,6 +1096,9 @@ class EmitterRenderer {
         // makes them a scene rather than a shower.
         const freezeTime = this.emitter.properties.freezeTime;
         if (this.frozen || (freezeTime > 0 && this.age + dt > freezeTime)) {
+            // The frame it freezes on is written anew: its last live frame may have been drawn back
+            // to front, which a frozen batch of the bump mode is not.
+            const freezing = !this.frozen;
             this.frozen = true;
             // A frozen batch is always tested against the depth buffer - see `EmitterMaterials`.
             this.wear();
@@ -1075,9 +1108,10 @@ class EmitterRenderer {
             // field: its effect arrives after the freeze, and a bump field is never sorted, so the
             // fresh effect buffer held nothing and the field vanished.
             if (
+                freezing ||
                 this.rewrite ||
                 this.basisMoved(frame) ||
-                (frame.camera !== null && this.sortsFrozenByDepth())
+                (frame.camera !== null && this.sortsByDepth())
             ) {
                 this.writeBuffers(frame);
                 this.rewrite = false;
@@ -1481,7 +1515,7 @@ class EmitterRenderer {
         if (this.weatherHalf > 0) {
             this.placeWeatherCube(frame);
         }
-        const order = this.frozen ? this.depthOrder(frame) : null;
+        const order = this.depthOrder(frame, this.drawnCount(frame));
         // Kept for the probe: the order and the count this frame was drawn with.
         this.lastFrame = frame;
         this.lastOrder = order === null ? null : [...order];
@@ -1547,36 +1581,40 @@ class EmitterRenderer {
     }
 
     /**
-     * Whether this emitter's FROZEN batch is drawn back to front.
+     * Whether this emitter's particles are drawn back to front.
      *
-     * Measured in the game: the depth-sort flag is read on the frozen path only, and only for the
-     * alpha, depth-sprite-alpha and opaque modes - an additive batch sums the same whatever the
-     * order. The engine's default is on, which is also what an older server sends by sending
-     * nothing.
+     * Measured in the game: the depth-sort flag is read for the alpha, depth-sprite-alpha and opaque
+     * modes, and for the bump mode as well while the emitter is not frozen - an additive batch sums
+     * the same whatever the order. A live emitter that is not tested against the depth buffer is
+     * left as it is held; a frozen batch is not asked that. The engine's default for the flag is
+     * on, which is also what an older server sends by sending nothing.
      */
-    private sortsFrozenByDepth(): boolean {
+    private sortsByDepth(): boolean {
         const properties = this.emitter.properties;
         if (properties.depthSort === false) {
             return false;
         }
         const mode = properties.blendMode;
-        return (
+        const sorted =
             mode === "None" ||
             mode === "Transparent" ||
-            mode === "DepthTransparent"
-        );
+            mode === "DepthTransparent";
+
+        return this.frozen
+            ? sorted
+            : !properties.noDepthTest && (sorted || mode === "Bump");
     }
 
     /**
-     * The baked particles' indices, farthest from the camera first, or null to draw them in bake
-     * order. Squared distance, as the engine measures it, re-done against the camera as it stands.
+     * The indices of the first `count` particles, farthest from the camera first, or null to draw
+     * them in the order they are held. Squared distance, as the engine measures it, re-done against
+     * the camera as it stands - for a weather field to each particle's drawn copy.
      */
-    private depthOrder(frame: EmitterFrame): number[] | null {
+    private depthOrder(frame: EmitterFrame, count: number): number[] | null {
         const camera = frame.camera;
-        if (camera === null || !this.sortsFrozenByDepth()) {
+        if (camera === null || !this.sortsByDepth()) {
             return null;
         }
-        const count = this.particles.length;
         const order = this.drawIndex;
         order.length = count;
         if (this.depths.length < count) {
@@ -1584,10 +1622,16 @@ class EmitterRenderer {
                 roomFor(count, this.depths.length, this.expected),
             );
         }
+        const weather = this.weatherHalf > 0;
         for (let i = 0; i < count; i++) {
             // The position as drawn - the object's uniform scale is applied to it in writeBuffers,
             // and the camera is in the unscaled simulation space.
-            const position = this.particles[i].position;
+            if (weather) {
+                this.weatherDrawOf(this.particles[i]);
+            }
+            const position = weather
+                ? this.weatherDrawn
+                : this.particles[i].position;
             const dx = position.x * this.scaleFactor - camera.x;
             const dy = position.y * this.scaleFactor - camera.y;
             const dz = position.z * this.scaleFactor - camera.z;
@@ -1689,8 +1733,14 @@ export class ParticleSystemInstance {
      */
     private readonly holds = new Set<EmissionHold>();
 
-    /** Whether the emitters have been stepped while they could spawn. See {@link hasRun}. */
+    /** Whether the emitters have been stepped while they could spawn. See {@link startsOverWhenShown}. */
     private ran = false;
+    /** Whether a step has found the system off screen or trailing away. See {@link startsOverWhenShown}. */
+    private steppedOff = false;
+
+    /** The centre the renderer sorts this system by, in the world. See `drawOrder.ts`. */
+    private readonly sortCentre = new THREE.Vector3();
+    private readonly sortBox = new THREE.Box3();
 
     /** Emitters another emitter spawns, which must not also run a clock of their own. */
     private readonly dependent: ReadonlySet<number>;
@@ -1778,8 +1828,16 @@ export class ParticleSystemInstance {
         // same for every placement of this system, so prepared once. See `particlePreparation.ts`.
         this.order = prepared.order;
         this.dependent = prepared.dependent;
+
+        // One thing to the renderer's order: the system by its centre, each emitter by its place in
+        // it. No render order of an emitter's own, which would be weighed before every distance.
+        const id = ++sortUnits;
         this.order.forEach((index, rank) => {
-            this.emitters[index].mesh.renderOrder = rank;
+            this.emitters[index].mesh.userData[SORT_UNIT] = {
+                id,
+                centre: this.sortCentre,
+                rank,
+            } satisfies SortUnit;
         });
 
         this.root.name = `particles:${name}`;
@@ -1819,12 +1877,18 @@ export class ParticleSystemInstance {
     }
 
     /**
-     * Whether this system has run at all. One that has is somewhere in its life or past the end of
-     * it - a burst effect's whole point is its first half second - so showing it again starts it
-     * over rather than resuming it: see `ParticleRig.setParticleSystemDrawn`.
+     * Whether this system has run and has since been off for a frame. One that has is somewhere in
+     * its life or past the end of it - a burst effect's whole point is its first half second - so
+     * showing it again starts it over rather than resuming it: see
+     * `ParticleRig.setParticleSystemDrawn`.
+     *
+     * Measured in the game: whether an effect's proxy is hidden is looked at once a frame, and an
+     * effect found shown again has every emitter that is not frozen reset - nothing in the air, its
+     * clock at nought. So a switch off and on again inside one frame is never seen, and a system
+     * that is still trailing away when it is shown again starts over as well.
      */
-    get hasRun(): boolean {
-        return this.ran;
+    get startsOverWhenShown(): boolean {
+        return this.ran && this.steppedOff;
     }
 
     /** The bone this system is anchored on, for the callers that describe where an effect sits. */
@@ -2071,6 +2135,7 @@ export class ParticleSystemInstance {
         // Gated emission reuses the `dependent` path, which is already "step, but do not spawn".
         const held = !this.spawning;
         this.ran ||= !held && step > 0;
+        this.steppedOff ||= !this.root.visible || this.holds.has("fading");
         const deaths: AlamoVector3[][] = new Array<AlamoVector3[]>(
             this.emitters.length,
         );
@@ -2081,6 +2146,8 @@ export class ParticleSystemInstance {
                 this.dependent.has(index) || held,
             );
         }
+
+        this.placeSortCentre();
 
         // A system trailing away goes off screen with its last particle.
         if (this.holds.has("fading") && this.empty) {
@@ -2106,14 +2173,31 @@ export class ParticleSystemInstance {
     }
 
     /**
+     * Puts the centre this system is sorted by where its particles are now: the middle of the box
+     * round them, in the world. Left where it was while no emitter has any to draw.
+     */
+    private placeSortCentre(): void {
+        const box = this.sortBox.makeEmpty();
+        for (const emitter of this.emitters) {
+            emitter.expandBounds(box);
+        }
+
+        if (!box.isEmpty()) {
+            this.root.updateWorldMatrix(true, false);
+            box.getCenter(this.sortCentre).applyMatrix4(this.root.matrixWorld);
+        }
+    }
+
+    /**
      * Draws the system, or takes it off screen.
      *
      * `trailOff` is for a system the unit's own rules have just switched off - an ability ending, a
-     * stun wearing off - whose file leaves its particles. The maintainer's word on the game: such an
-     * effect disappears slowly, the way it appeared. So it stops spawning and stays drawn until the
-     * particles already out have finished, which is what a stopped system does. Everything else
-     * takes it off at once: the reader's own tick, the effects master and a level say "not on
-     * screen", and a system that was off already is not put back to trail.
+     * stun wearing off. The maintainer's word on the game: such an effect disappears slowly, the way
+     * it appeared. Measured there: an effect whose proxy is hidden stops spawning, its particles in
+     * flight live on and are drawn, and no setting of its file is asked. So it stays drawn until the
+     * particles already out have finished. Everything else takes it off at once: the reader's own
+     * tick, the effects master and a level say "not on screen", and a system that was off already
+     * is not put back to trail.
      */
     setVisible(visible: boolean, trailOff = false): void {
         const trailing =

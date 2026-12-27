@@ -868,12 +868,15 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   arrived before its hull was also measured as that turret alone, which sized its fire arcs
 - **Ability effect cut off as the ability ends** - an effect the unit's own rules switch off, such as an
   interdictor's gravity well, vanished in one frame. It stops spawning and stays drawn until its particles
-  have finished, where its file leaves its particles
+  have finished
 - **Effect drawn only the first time it is shown** - an effect of finite bursts, such as a damage fire, drew
   nothing when its row or its group was switched on a second time. An effect shown again plays from its
   start. A group's switch also left each of its rows set by hand, and writes only what differs from the model
 - **Explosions replayed with the effects** - replaying the effects set off the explosions of the destroyed
   hardpoints again. An explosion is played once and leaves the scene with a replay
+- **Particle effects drawn in the wrong order** - every emitter of a scene was ordered by its place inside its
+  own effect, so the smoke of a near fire was drawn before the flames of a far one. An effect is drawn whole,
+  the farthest first, and the particles of a smoke-type emitter are drawn the farthest first as well
 
 ### Diagnostic IDs
 

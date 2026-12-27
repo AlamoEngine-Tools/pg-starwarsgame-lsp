@@ -680,15 +680,15 @@ export class ParticleRig {
      * The chain has already weighed the effects master, the level gate and the reader, so this only
      * carries the answer - it must not weigh any of them a second time.
      *
-     * `trailOff` says the unit's own rules switched the system off. One that leaves its particles
-     * then trails away - see `ParticleSystemInstance.setVisible` - and one that does not is cut, as
-     * the file's flag decides for a stopped system: an engine glow cuts with the engine. That the
-     * flag decides here too is taken from the stop, not measured for a rule's switch.
+     * `trailOff` says the unit's own rules switched the system off: it trails away - see
+     * `ParticleSystemInstance.setVisible`. Whatever its file says about leaving its particles:
+     * measured in the game, that flag is for a system that is taken away, and the hide of an
+     * effect's proxy asks no setting.
      *
-     * A system shown again after it has run plays from its first frame, as one shown for the first
-     * time does: its clock is held while it is off screen, and a burst effect that has finished has
-     * nothing left to resume. A mod's damage fire is 84 bursts over twelve seconds; ticked on a
-     * second time it drew nothing.
+     * A system shown again after it has run and been off for a frame plays from its first frame, as
+     * one shown for the first time does - see `ParticleSystemInstance.startsOverWhenShown`. A burst
+     * effect that has finished has nothing left to resume: a mod's damage fire is 84 bursts over
+     * twelve seconds, and ticked on a second time it drew nothing.
      */
     setParticleSystemDrawn(
         id: string,
@@ -701,14 +701,11 @@ export class ParticleRig {
             return;
         }
 
-        if (visible && !entry.instance.root.visible && entry.instance.hasRun) {
+        if (visible && entry.instance.startsOverWhenShown) {
             this.rebuild(id, entry, true);
         }
 
-        entry.instance.setVisible(
-            visible,
-            trailOff && entry.system.leaveParticles,
-        );
+        entry.instance.setVisible(visible, trailOff);
     }
 
     /**
