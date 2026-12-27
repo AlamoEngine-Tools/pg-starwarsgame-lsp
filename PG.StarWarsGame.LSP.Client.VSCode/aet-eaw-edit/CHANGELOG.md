@@ -860,6 +860,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   the script's `require` of that library was called unused. The file runs with the script's globals, and both
   checks count them. A library file of nothing but `require`s has none called unused
   ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
+- **Wrong sprite from a particle texture sheet** - from some camera positions an effect drew the wrong part of
+  its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
+  for each particle, no longer for each pixel
 
 ### Diagnostic IDs
 
