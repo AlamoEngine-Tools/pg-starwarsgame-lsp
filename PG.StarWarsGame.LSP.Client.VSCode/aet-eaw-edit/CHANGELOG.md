@@ -892,6 +892,11 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Inward speed and acceleration the wrong way round** - a particle with an inward speed or an inward
   acceleration moved towards its emitter where the game moves it away, and the reverse. The acceleration also
   kept the direction the particle was born in; it acts along the line from the emitter to the particle
+- **Trail of an effect in beads** - a trail was emitted where each parent particle stood at the end of a
+  frame, a bead a frame behind a fast spark. Its particles lie along the way the parent particle went, and a
+  burst emitter named as a trail drags none, as in the game
+- **Death effects the game never plays** - an emitter named for a particle's death fired whatever it was. As
+  in the game, only a burst emitter without a delay fires, and its burst count is a count of deaths
 
 ### Diagnostic IDs
 

@@ -935,6 +935,123 @@ describe("chained emitters", () => {
         );
     });
 
+    /** A spark flying up at 100 a second from 20 up, and the smoke it drags at 20 a second. */
+    function flying(
+        sparks: Partial<AlamoEmitterProperties> = {},
+        smoke: Partial<AlamoEmitterProperties> = {},
+    ): ParticleSystemInstance {
+        return new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    name: "sparks",
+                    spawnDuringLife: 1,
+                    position: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 20 },
+                    }),
+                    speed: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 100 },
+                    }),
+                    properties: properties({
+                        useBursts: true,
+                        particlesPerBurst: 1,
+                        burstCount: 1,
+                        lifetime: 100,
+                        ...sparks,
+                    }),
+                }),
+                emitter({
+                    name: "smoke trail",
+                    properties: properties({
+                        particlesPerSecond: 20,
+                        lifetime: 100,
+                        ...smoke,
+                    }),
+                }),
+            ]),
+        );
+    }
+    const heights = (
+        instance: ParticleSystemInstance,
+        index: number,
+    ): number[] =>
+        instance
+            .emitterParticles(index)
+            .map((p) => Math.round(p.position.z * 1e6) / 1e6)
+            .sort((a, b) => a - b);
+
+    /**
+     * Measured in the game: a trail child has one clock, and each parent particle is handed that
+     * clock's moments of the frame as it is moved - every particle born where the parent particle
+     * was at its moment, along the way it went in the frame. The child's first emission is alone
+     * in its frame and stands where the parent particle has got to; the moments that frame passed
+     * over are made up for in the next, back along the line the particle is flying.
+     */
+    it("lays a trail along the way the parent particle went in the frame", () => {
+        const instance = flying();
+
+        // The spark, at 20.
+        instance.update(0);
+        // It flies to 30: the trail's first emission, where the spark is.
+        instance.update(0.1);
+        assert.deepEqual(heights(instance, 1), [30]);
+
+        // It flies to 40. Four moments by now: two the first frame passed over, at -1/2 and 0 of
+        // this frame's way, and this frame's two at 1/2 and 1 of it.
+        instance.update(0.1);
+        assert.deepEqual(heights(instance, 1), [25, 30, 30, 35, 40]);
+
+        instance.update(0.1);
+        assert.deepEqual(heights(instance, 1), [25, 30, 30, 35, 40, 45, 50]);
+    });
+
+    it("hands every parent particle the same moments", () => {
+        const instance = flying({ particlesPerBurst: 3 });
+
+        instance.update(0);
+        instance.update(0.1);
+        assert.deepEqual(heights(instance, 1), [30, 30, 30]);
+
+        instance.update(0.1);
+        assert.equal(instance.emitterParticles(1).length, 15);
+    });
+
+    /** Measured in the game: a trail is asked of a child that is no burst emitter, and of no other. */
+    it("drags no trail of a burst emitter", () => {
+        const instance = flying({}, { useBursts: true, particlesPerBurst: 2 });
+
+        instance.update(0);
+        for (let step = 0; step < 15; step++) {
+            instance.update(0.1);
+        }
+
+        assert.equal(instance.emitterParticles(1).length, 0);
+    });
+
+    /**
+     * Measured in the game: a trail child's time runs from the start whether or not there is a
+     * particle to trail, and its first emission is handed all of it - the particle is moved on by
+     * that long, and is that old.
+     */
+    it("runs a trail child's clock while there is nothing to trail", () => {
+        const instance = flying({ initialDelay: 0.3 });
+
+        // The spark comes with the third step, and is not trailed in the step it is emitted in.
+        for (let step = 0; step < 3; step++) {
+            instance.update(0.1);
+        }
+        assert.equal(instance.emitterParticles(0).length, 1);
+        assert.equal(instance.emitterParticles(1).length, 0);
+
+        instance.update(0.1);
+
+        const trail = instance.emitterParticles(1);
+        assert.equal(trail.length, 1);
+        assert.ok(Math.abs(trail[0].age - 0.4) < 1e-9, `${trail[0].age}`);
+    });
+
     /**
      * Measured in the game (FoC x64, 2024 release): after loading, an emitter's spawn links are
      * resolved by looking up the emitter whose PRIORITY TICKET equals the stored value, not the
@@ -963,7 +1080,7 @@ describe("chained emitters", () => {
                     name: "puff",
                     properties: properties({
                         priorityTicket: 7,
-                        particlesPerSecond: 20,
+                        useBursts: true,
                         lifetime: 100,
                     }),
                 }),
@@ -1163,7 +1280,7 @@ describe("chained emitters", () => {
                 emitter({
                     name: "puff",
                     properties: properties({
-                        particlesPerSecond: 20,
+                        useBursts: true,
                         lifetime: 100,
                     }),
                 }),
@@ -1211,7 +1328,7 @@ describe("chained emitters", () => {
                 emitter({
                     name: "puff",
                     properties: properties({
-                        particlesPerSecond: 20,
+                        useBursts: true,
                         lifetime: 100,
                     }),
                 }),
@@ -1243,6 +1360,105 @@ describe("chained emitters", () => {
 
         assert.ok(instance.emitterParticles(1).length > 0, "no death child");
         assert.deepEqual([...new Set(heightsOf(instance, 1))], [7.5]);
+    });
+
+    /** Three bits of debris that are gone with the second step, and what their deaths set off. */
+    function dying(
+        puff: Partial<AlamoEmitterProperties>,
+        spread = { x: 0, y: 0, z: 0 },
+        space: THREE.Object3D | null = null,
+    ): ParticleSystemInstance {
+        return new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    name: "debris",
+                    spawnOnDeath: 1,
+                    position: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 7 },
+                    }),
+                    properties: properties({
+                        useBursts: true,
+                        particlesPerBurst: 3,
+                        burstCount: 1,
+                        lifetime: 0.05,
+                    }),
+                }),
+                emitter({
+                    name: "puff",
+                    position: volume({ shape: "Point", exactValue: spread }),
+                    properties: properties({
+                        useBursts: true,
+                        lifetime: 100,
+                        ...puff,
+                    }),
+                }),
+            ]),
+            new Map(),
+            1,
+            null,
+            space,
+        );
+    }
+    const puffsOf = (instance: ParticleSystemInstance): number => {
+        instance.update(0.1);
+        instance.update(0.1);
+        return instance.emitterParticles(1).length;
+    };
+
+    it("sets off the child's whole burst for every death", () => {
+        assert.equal(puffsOf(dying({ particlesPerBurst: 2 })), 6);
+    });
+
+    /** Measured in the game: a death sets off a child that is a burst emitter, and no other. */
+    it("sets nothing off from a child that is no burst emitter", () => {
+        assert.equal(
+            puffsOf(dying({ useBursts: false, particlesPerSecond: 20 })),
+            0,
+        );
+    });
+
+    /**
+     * Measured in the game: the child's clock is put back to nought for each death and does not run
+     * on from there, so a child with a delay never comes to its first emission.
+     */
+    it("sets nothing off from a child with a delay", () => {
+        assert.equal(puffsOf(dying({ initialDelay: 0.5 })), 0);
+    });
+
+    /**
+     * Measured in the game: the child's bursts are counted over all the deaths, so a child of two
+     * bursts answers two deaths and no more until the effect starts over.
+     */
+    it("counts the child's bursts over the deaths", () => {
+        assert.equal(puffsOf(dying({ burstCount: 2 })), 2);
+    });
+
+    /**
+     * Measured in the game: what a child's own shape adds to the place its parent's particle hands
+     * it is not put through the emitter's transform. Only the way it is thrown is.
+     */
+    it("does not turn a child's spread with the emitter", () => {
+        const space = new THREE.Object3D();
+        const bone = new THREE.Object3D();
+        // A quarter turn about the axis the debris stands on.
+        bone.rotation.set(0, 0, Math.PI / 2);
+        space.add(bone);
+        const instance = dying({}, { x: 1, y: 0, z: 0 }, space);
+        space.add(instance.root);
+        instance.attachTo(bone);
+
+        assert.equal(puffsOf(instance), 3);
+        for (const puff of instance.emitterParticles(1)) {
+            const { x, y, z } = puff.position;
+            assert.ok(
+                Math.abs(x - 1) < 1e-6 &&
+                    Math.abs(y) < 1e-6 &&
+                    Math.abs(z - 7) < 1e-6,
+                `the puff stood at ${x}, ${y}, ${z}`,
+            );
+        }
     });
 });
 

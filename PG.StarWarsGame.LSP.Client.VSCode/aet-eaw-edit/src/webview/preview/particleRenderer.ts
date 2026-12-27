@@ -520,6 +520,17 @@ class EmitterRenderer {
     /** The emitter's transform at one moment inside a step - see {@link transformAt}. */
     private readonly momentMatrix = new THREE.Matrix4();
     private readonly momentRotation = new THREE.Matrix3();
+    /** The share of the step {@link momentMatrix} stands for, so one moment is worked out once. */
+    private momentShare = Number.NaN;
+    /**
+     * Whether another emitter trails this one's particles. Set by the system; an emitter that is
+     * trailed keeps where each of its particles went in the step - see {@link trailAlong}.
+     */
+    trailed = false;
+    /** Where each particle that was moved this step stood before, three numbers a particle. */
+    private readonly movedFrom: number[] = [];
+    /** The particles that were moved this step, in the order of {@link movedFrom}. */
+    private readonly moved: Particle[] = [];
     /**
      * The brightness the emitter is drawn at: 1 unless something sets it. Measured in the game: an
      * emitter carries one, and each particle's red, green, blue AND alpha are multiplied by it as
@@ -875,24 +886,14 @@ class EmitterRenderer {
         };
     }
 
-    /**
-     * How fast a child emits, per parent particle.
-     *
-     * The engine gives every parent particle its OWN emitter instance, so the rate is per particle
-     * and not shared - a hundred sparks each drag a full trail.
-     */
-    get rate(): number {
-        const properties = this.emitter.properties;
-
-        return properties.useBursts
-            ? properties.particlesPerBurst /
-                  Math.max(properties.burstDelay, 1e-3)
-            : properties.particlesPerSecond;
+    /** Where each particle that was moved this step stood before it - see {@link trailAlong}. */
+    get wentFrom(): readonly number[] {
+        return this.movedFrom;
     }
 
-    /** A whole burst of it, for a death child, which the engine fires as one. */
-    get burstSize(): number {
-        return Math.max(1, this.emitter.properties.particlesPerBurst);
+    /** The particles that were moved this step, in the order of {@link wentFrom}. */
+    get went(): readonly Particle[] {
+        return this.moved;
     }
 
     /**
@@ -1104,8 +1105,8 @@ class EmitterRenderer {
      * Advances the emitter a step, and reports where its particles died.
      *
      * `dependent` marks an emitter that another one spawns - a trail or a death child. Those must
-     * not run their own clock: the engine only ever creates them from the parent, and letting one
-     * emit on its own put an explosion's smoke trail at the blast's centre as a puff.
+     * not emit by themselves: the engine only ever has them emit from a parent's particle, and
+     * letting one emit on its own put an explosion's smoke trail at the blast's centre as a puff.
      */
     update(
         dt: number,
@@ -1179,6 +1180,9 @@ class EmitterRenderer {
         const acceleration = this.accelerationIn(frame);
         const deaths: AlamoVector3[] = [];
         this.pullFrom(frame.matrix, frame);
+        this.movedFrom.length = 0;
+        this.moved.length = 0;
+        this.momentShare = Number.NaN;
 
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const particle = this.particles[i];
@@ -1193,6 +1197,10 @@ class EmitterRenderer {
                 particle.position.y = SPAWN_SCRATCH.y;
                 particle.position.z = SPAWN_SCRATCH.z;
             }
+
+            const fromX = particle.position.x;
+            const fromY = particle.position.y;
+            const fromZ = particle.position.z;
 
             if (
                 !stepParticle(
@@ -1221,6 +1229,11 @@ class EmitterRenderer {
                 particle.position.y += frame.delta.y * follow;
                 particle.position.z += frame.delta.z * follow;
             }
+
+            if (this.trailed) {
+                this.movedFrom.push(fromX, fromY, fromZ);
+                this.moved.push(particle);
+            }
         }
 
         // `EveryVertex` asks for its whole count PER VERTEX, which is what turns one system into
@@ -1247,29 +1260,12 @@ class EmitterRenderer {
         // takes it where this frame has it.
         const between =
             frame.before !== undefined && !this.clock.first && dt > 0;
-        let placedFor = -1;
 
         for (let i = 0; i < wanted; i++) {
-            // Measured: each spawn attempt fires only with the energy as its odds. The roll is
-            // skipped at full energy, where it can never fail.
-            if (!everyVertex && energy < 1 && this.random() >= energy) {
+            const particle = this.fresh(energy, !everyVertex);
+            if (particle === null) {
                 continue;
             }
-
-            if (this.particles.length >= MAX_PARTICLES) {
-                this.particles.shift();
-            }
-
-            const particle = spawnParticle(this.emitter, this.random);
-            // Measured: born at the energy's share of the speed the file throws it at. What the
-            // inward speed adds is no part of that, so it is kept whole.
-            const kept = -this.emitter.properties.inwardSpeed * (1 - energy);
-            particle.velocity.x =
-                particle.velocity.x * energy + particle.inward.x * kept;
-            particle.velocity.y =
-                particle.velocity.y * energy + particle.inward.y * kept;
-            particle.velocity.z =
-                particle.velocity.z * energy + particle.inward.z * kept;
 
             // Born ON the mesh rather than inside the emitter's shape volume. The shape still
             // decides the VELOCITY; only the position moves.
@@ -1298,52 +1294,24 @@ class EmitterRenderer {
             const lag = moment < 0 ? 0 : lags[moment];
             const atMoment = between && lag > 0;
 
-            if (atMoment && moment !== placedFor) {
-                this.transformAt(frame, 1 - lag / dt);
-                placedFor = moment;
+            if (atMoment) {
+                this.momentAt(frame, 1 - lag / dt);
             }
 
             // The way it is thrown is the moment's, whatever the emitter. Its place is not: a
             // linked emitter's particle lives in the emitter's own space and a point on a mesh is
             // taken where the frame has the mesh, so both stand where the frame has the emitter.
-            this.place(
+            this.settle(
                 particle,
+                frame,
+                dt,
+                lag,
+                atMoment,
                 atMoment && !linked && !onMesh
                     ? this.momentMatrix
                     : frame.matrix,
-                atMoment ? this.momentRotation : frame.rotation,
+                acceleration,
             );
-
-            // Measured in the game: a new particle is moved on by how long ago its moment was, so
-            // where it is does not depend on the frame it was emitted in. It is not asked whether
-            // its life is over: that comes with the next step, so one that lives shorter than a
-            // frame is there for the frame it was emitted in, and ends where it has got to.
-            if (lag > 0) {
-                particle.age += lag;
-                this.pullFrom(
-                    atMoment ? this.momentMatrix : frame.matrix,
-                    frame,
-                );
-                moveParticle(
-                    particle,
-                    this.emitter,
-                    lag,
-                    frame.groundY,
-                    acceleration,
-                    frame.wind,
-                    this.pullOn(particle),
-                );
-
-                // And by the link strength's share of the emitter's speed for that long.
-                if (follow !== 0 && dt > 0) {
-                    const share = (follow * lag) / dt;
-                    particle.position.x += frame.delta.x * share;
-                    particle.position.y += frame.delta.y * share;
-                    particle.position.z += frame.delta.z * share;
-                }
-            }
-
-            this.particles.push(particle);
         }
 
         if (write) {
@@ -1354,42 +1322,189 @@ class EmitterRenderer {
     }
 
     /**
-     * Emits from a particle of another emitter, which is how a trail and a death child are made.
-     *
-     * The birth point is the PARENT particle rather than the emitter's own origin -
-     * `ShapeCreatorPlugin::InitializeParticle` adds `parent->position - transform.getTranslation()`
-     * for exactly this - so an explosion's sparks each drag their own smoke rather than the system
-     * puffing once at the middle.
+     * A particle fresh from the file's shapes, in the emitter's own coordinates, or null where the
+     * energy's roll leaves it out.
      */
-    emitFrom(at: AlamoVector3, count: number, frame: EmitterFrame): void {
+    private fresh(energy: number, rolled: boolean): Particle | null {
+        // Measured: each spawn attempt fires only with the energy as its odds. The roll is
+        // skipped at full energy, where it can never fail.
+        if (rolled && energy < 1 && this.random() >= energy) {
+            return null;
+        }
+
+        if (this.particles.length >= MAX_PARTICLES) {
+            this.particles.shift();
+        }
+
+        const particle = spawnParticle(this.emitter, this.random);
+        // Measured: born at the energy's share of the speed the file throws it at. What the
+        // inward speed adds is no part of that, so it is kept whole.
+        const kept = -this.emitter.properties.inwardSpeed * (1 - energy);
+        particle.velocity.x =
+            particle.velocity.x * energy + particle.inward.x * kept;
+        particle.velocity.y =
+            particle.velocity.y * energy + particle.inward.y * kept;
+        particle.velocity.z =
+            particle.velocity.z * energy + particle.inward.z * kept;
+
+        return particle;
+    }
+
+    /**
+     * Puts a fresh particle into the simulation: placed, thrown, moved on by the time since its
+     * moment and added to the live ones.
+     *
+     * `through` is the transform its place goes through, or null for a place that is in the
+     * simulation's space already - a child's, which its parent's particle hands it.
+     */
+    private settle(
+        particle: Particle,
+        frame: EmitterFrame,
+        dt: number,
+        lag: number,
+        atMoment: boolean,
+        through: THREE.Matrix4 | null,
+        acceleration: AlamoVector3,
+    ): void {
+        this.place(
+            particle,
+            through,
+            atMoment ? this.momentRotation : frame.rotation,
+        );
+
+        // Measured in the game: a new particle is moved on by how long ago its moment was, so
+        // where it is does not depend on the frame it was emitted in. It is not asked whether its
+        // life is over: that comes with the next step, so one that lives shorter than a frame is
+        // there for the frame it was emitted in, and ends where it has got to.
+        if (lag > 0) {
+            particle.age += lag;
+            this.pullFrom(atMoment ? this.momentMatrix : frame.matrix, frame);
+            moveParticle(
+                particle,
+                this.emitter,
+                lag,
+                frame.groundY,
+                acceleration,
+                frame.wind,
+                this.pullOn(particle),
+            );
+
+            // And by the link strength's share of the emitter's speed for that long.
+            const follow = followFactor(this.emitter.properties);
+            if (follow !== 0 && dt > 0) {
+                const share = (follow * lag) / dt;
+                particle.position.x += frame.delta.x * share;
+                particle.position.y += frame.delta.y * share;
+                particle.position.z += frame.delta.z * share;
+            }
+        }
+
+        this.particles.push(particle);
+    }
+
+    /**
+     * A trail child's step: this step's moments of its clock, once for every particle of its
+     * parent that was moved in it.
+     *
+     * Measured in the game: the child has ONE clock. Each parent particle is handed that clock's
+     * moments of the frame as it is moved, and a new particle is born where the parent particle
+     * was at its moment, along the way it went in the frame - so a spark drags a line of smoke and
+     * not a bead a frame. The child's time runs whether or not there is anything to trail; its
+     * moments wait, and are made up for as any emitter's are. A burst emitter trails nothing.
+     * What the child's own shape adds to the place is not put through the emitter's transform.
+     */
+    trailAlong(
+        from: readonly number[],
+        to: readonly Particle[],
+        dt: number,
+        frame: EmitterFrame,
+    ): void {
+        // Frozen: a baked batch takes nothing more in.
+        if (this.frozen) {
+            return;
+        }
+
         // Hidden means not running here too: a trail is spawned by its parent rather than by its
-        // own clock, so the check in `update` never sees it. Frozen likewise - a baked batch takes
-        // nothing more in.
+        // own clock, so the check in `update` never sees it.
+        if (!this.on || this.emitter.properties.useBursts || to.length === 0) {
+            this.clock.pass(dt);
+            return;
+        }
+
+        const made = this.clock.advance(dt);
+        const lags = this.clock.lags;
+        // The first emission stands where the parent particle has got to.
+        const first = this.clock.first || dt <= 0;
+        const between = frame.before !== undefined && !first;
+        const acceleration = this.accelerationIn(frame);
+        this.momentShare = Number.NaN;
+
+        for (let parent = 0; parent < to.length; parent++) {
+            const end = to[parent].position;
+            const x = from[parent * 3];
+            const y = from[parent * 3 + 1];
+            const z = from[parent * 3 + 2];
+
+            for (let i = 0; i < made; i++) {
+                const particle = this.fresh(frame.energy, true);
+                if (particle === null) {
+                    continue;
+                }
+
+                const lag = lags[i];
+                const share = first ? 1 : 1 - lag / dt;
+                particle.position.x += x + (end.x - x) * share;
+                particle.position.y += y + (end.y - y) * share;
+                particle.position.z += z + (end.z - z) * share;
+
+                const atMoment = between && lag > 0;
+                if (atMoment) {
+                    this.momentAt(frame, share);
+                }
+                this.settle(
+                    particle,
+                    frame,
+                    dt,
+                    lag,
+                    atMoment,
+                    null,
+                    acceleration,
+                );
+            }
+        }
+    }
+
+    /**
+     * A death child's burst, where a particle of its parent ended.
+     *
+     * Measured in the game: only a burst emitter is set off, only one without a delay comes to
+     * emit, and its bursts are counted over all the deaths - see `SpawnClock.once`. What the
+     * child's own shape adds to the place is not put through the emitter's transform.
+     */
+    burstAt(at: AlamoVector3, frame: EmitterFrame): void {
+        // Hidden means not running, and a baked batch takes nothing more in.
         if (!this.on || this.frozen) {
             return;
         }
 
-        for (let i = 0; i < count; i++) {
-            if (this.particles.length >= MAX_PARTICLES) {
-                this.particles.shift();
+        const made = this.clock.once();
+        const lag = made === 0 ? 0 : this.clock.lags[0];
+        const acceleration = this.accelerationIn(frame);
+
+        for (let i = 0; i < made; i++) {
+            const particle = this.fresh(frame.energy, true);
+            if (particle === null) {
+                continue;
             }
 
-            const particle = spawnParticle(this.emitter, this.random);
-            this.place(particle, frame.matrix, frame.rotation);
-
-            // The shape volume still decides the SPREAD; the parent decides where that spread is
-            // centred, and it is already in simulation space.
-            particle.position = {
-                x: particle.position.x + at.x - frame.matrix.elements[12],
-                y: particle.position.y + at.y - frame.matrix.elements[13],
-                z: particle.position.z + at.z - frame.matrix.elements[14],
-            };
-
-            this.particles.push(particle);
+            particle.position.x += at.x;
+            particle.position.y += at.y;
+            particle.position.z += at.z;
+            this.settle(particle, frame, 0, lag, false, null, acceleration);
         }
     }
 
-    /** Writes what the last few `emitFrom` calls added. Kept apart so a trail writes once a frame. */
+    /** Writes what a parent's step added. Kept apart so a trail writes once a frame. */
     flush(frame: EmitterFrame): void {
         this.writeBuffers(frame);
     }
@@ -1439,26 +1554,29 @@ class EmitterRenderer {
      * Both the position and the direction it was thrown in: `ShapeCreatorPlugin::InitializeParticle`
      * multiplies each by the emitter's transform, which is what aims an engine wash aft rather than
      * along the model's own axes. The caller says which transform: the frame's, or the one of the
-     * particle's own moment - see {@link transformAt}.
+     * particle's own moment - see {@link transformAt} - and none at all for a place that is in the
+     * simulation's space already.
      *
      * Measured in the game: a particle takes no share of the emitter's speed into its own, and a
      * linked emitter leaves the direction it was born in unturned.
      */
     private place(
         particle: Particle,
-        matrix: THREE.Matrix4,
+        matrix: THREE.Matrix4 | null,
         rotation: THREE.Matrix3,
     ): void {
-        SPAWN_SCRATCH.set(
-            particle.position.x,
-            particle.position.y,
-            particle.position.z,
-        ).applyMatrix4(matrix);
-        particle.position = {
-            x: SPAWN_SCRATCH.x,
-            y: SPAWN_SCRATCH.y,
-            z: SPAWN_SCRATCH.z,
-        };
+        if (matrix !== null) {
+            SPAWN_SCRATCH.set(
+                particle.position.x,
+                particle.position.y,
+                particle.position.z,
+            ).applyMatrix4(matrix);
+            particle.position = {
+                x: SPAWN_SCRATCH.x,
+                y: SPAWN_SCRATCH.y,
+                z: SPAWN_SCRATCH.z,
+            };
+        }
 
         // The direction it was born in travels with the velocity: the inward speed runs along it,
         // and half the corpus's emitters set one.
@@ -1540,6 +1658,14 @@ class EmitterRenderer {
         PULL.z = PULL_AT.z;
 
         return PULL;
+    }
+
+    /** Has {@link momentMatrix} and {@link momentRotation} stand for a share of the step. */
+    private momentAt(frame: EmitterFrame, share: number): void {
+        if (share !== this.momentShare) {
+            this.transformAt(frame, share);
+            this.momentShare = share;
+        }
     }
 
     /**
@@ -2041,6 +2167,10 @@ export class ParticleSystemInstance {
         // same for every placement of this system, so prepared once. See `particlePreparation.ts`.
         this.order = prepared.order;
         this.dependent = prepared.dependent;
+        for (const emitter of this.emitters) {
+            emitter.trailed =
+                this.childIndexOf(emitter.description.spawnDuringLife) >= 0;
+        }
 
         // One thing to the renderer's order: the system by its centre, each emitter by its place in
         // it. No render order of an emitter's own, which would be weighed before every distance.
@@ -2449,8 +2579,8 @@ export class ParticleSystemInstance {
      *
      * Two kinds, and 21 of the corpus's 409 systems use one: `spawnDuringLife` trails a child off
      * every live particle - an explosion's sparks each dragging their own smoke - and
-     * `spawnOnDeath` fires one where a particle died. Neither child runs its own clock, so this is
-     * the only thing that makes them emit at all.
+     * `spawnOnDeath` fires one where a particle died. Neither child emits by itself, so this is
+     * the only thing that makes them emit at all - see `trailAlong` and `burstAt` for the rules.
      */
     private runChains(
         parent: EmitterRenderer,
@@ -2467,16 +2597,7 @@ export class ParticleSystemInstance {
         const trail = this.childOf(parent.description.spawnDuringLife);
 
         if (trail !== null) {
-            for (const particle of parent.live) {
-                particle.childDebt += trail.rate * step;
-                const whole = Math.floor(particle.childDebt);
-
-                if (whole > 0) {
-                    particle.childDebt -= whole;
-                    trail.emitFrom(particle.position, whole, frame);
-                }
-            }
-
+            trail.trailAlong(parent.wentFrom, parent.went, step, frame);
             trail.flush(frame);
         }
 
@@ -2484,7 +2605,7 @@ export class ParticleSystemInstance {
 
         if (onDeath !== null) {
             for (const at of deaths[index]) {
-                onDeath.emitFrom(at, onDeath.burstSize, frame);
+                onDeath.burstAt(at, frame);
             }
 
             onDeath.flush(frame);

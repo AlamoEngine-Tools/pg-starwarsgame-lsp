@@ -65,13 +65,6 @@ export interface Particle {
     rotation: number;
     /** Which way it turns: -1 or 1, drawn at birth when the emitter randomises it. */
     direction: number;
-    /**
-     * Fractional particles this one's trail child still owes.
-     *
-     * Per PARTICLE, because the engine gives each its own child emitter: a hundred sparks each drag
-     * a full trail rather than sharing one emitter's worth between them.
-     */
-    childDebt: number;
     /** Randomised multiplier applied on top of the scale track. */
     scaleJitter: number;
     /**
@@ -355,6 +348,49 @@ export class SpawnClock {
         this.lags.length = 0;
         this.first = false;
 
+        return this.take();
+    }
+
+    /**
+     * Lets time pass without emitting. Measured in the game: the time of an emitter another one
+     * spawns runs every frame, and its moments wait until a particle of its parent asks for them.
+     */
+    pass(dt: number): void {
+        this.elapsed += dt;
+        this.lags.length = 0;
+        this.first = false;
+    }
+
+    /**
+     * One burst out of turn, for a death that sets the emitter off. Measured in the game: the
+     * emitter's clock is put back to nought for the death and does not run on from there, so only
+     * an emitter without a delay comes to its first emission; only a burst emitter is set off at
+     * all; and the burst counts as one of the emitter's bursts, over all the deaths.
+     */
+    once(): number {
+        this.lags.length = 0;
+        this.first = false;
+
+        const properties = this.emitter.properties;
+        if (
+            !properties.useBursts ||
+            properties.initialDelay > 0 ||
+            this.finished
+        ) {
+            return 0;
+        }
+
+        this.first = true;
+        for (let i = 0; i < properties.particlesPerBurst; i++) {
+            this.lags.push(-properties.initialDelay);
+        }
+        this.burstsFired++;
+
+        return this.lags.length;
+    }
+
+    /** The moments that have come up by now and were not emitted yet. */
+    private take(): number {
         const properties = this.emitter.properties;
         // The time since the delay passed, which is what every moment is counted from.
         const since = this.elapsed - properties.initialDelay;
@@ -549,7 +585,6 @@ export function spawnParticle(emitter: AlamoEmitter, random: Random): Particle {
         lifetime,
         rotation,
         direction,
-        childDebt: 0,
         // Only ever SHRINKS: `GetRandom(1.0f - randomScalePerc, 1.0f)`. A symmetric jitter would
         // let sprites grow past the size the author set.
         scaleJitter: 1 - random() * properties.randomScalePercent,
