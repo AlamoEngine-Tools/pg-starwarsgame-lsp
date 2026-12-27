@@ -1,4 +1,4 @@
-// PRV-116: a turret's drag handles are drawn around the turret. They were sized from the whole model - six
+// PRV-125: a turret's drag handles are drawn around the turret. They were sized from the whole model - six
 // hundredths of its span - which on a capital ship stood far outside the turrets, and that span was the one
 // measured when the first part arrived: with a turret model landing before its hull, one turret's.
 import { browser, expect } from "@wdio/globals";
@@ -40,7 +40,7 @@ async function handles(): Promise<Handles> {
     });
 }
 
-describe("PRV-116", () => {
+describe("PRV-125", () => {
     before(async () => {
         await serverReady();
     });
@@ -53,7 +53,7 @@ describe("PRV-116", () => {
         });
         await closeAll();
 
-        console.log("PRV-116: " + JSON.stringify(read));
+        console.log("PRV-125: " + JSON.stringify(read));
         expect(read.handles.length).toBeGreaterThan(0);
         for (const handle of read.handles) {
             expect(handle.reach).toBeGreaterThan(0);

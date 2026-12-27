@@ -969,9 +969,6 @@
   "PRV-115": {
     "open": "C:\\temp\\aet-test-PRV-quiet"
   },
-  "PRV-116": {
-    "open": "{repo}\\foc"
-  },
   "PRV-117": {
     "open": "{repo}\\foc"
   },
@@ -995,6 +992,9 @@
   },
   "PRV-124": {
     "open": "{repo}\\eaw"
+  },
+  "PRV-125": {
+    "open": "{repo}\\foc"
   },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
