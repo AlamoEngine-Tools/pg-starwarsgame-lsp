@@ -885,6 +885,9 @@ ${tokensCss}
         gap: var(--space-4);
         padding: var(--space-2) var(--space-6);
         white-space: nowrap;
+        /* A row is a thing to select, not text to paint over: a drag or a shift-click over the
+           rows selects rows, never the characters between the press and the pointer. */
+        user-select: none;
         /* Load-bearing: without it a flex item refuses to shrink below its content, so the row
            stays as wide as its longest name and the list scrolls sideways anyway. */
         min-width: 0;
@@ -985,7 +988,9 @@ ${tokensCss}
     .data-table-ruler .tick.sev-error { background: var(--colour-critical); }
     .data-table-ruler .tick.sev-warning { background: var(--colour-data-yellow); }
     .data-table-ruler .tick.sev-info { background: var(--colour-data-blue); }
-    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    /* No text selection, as for a tree's rows: a drag over the cells selected the characters of
+       every cell from the press to the pointer. A field inside a cell keeps its own. */
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; user-select: none; }
     .data-table th {
         position: sticky;
         top: 0;
@@ -2443,6 +2448,7 @@ export const inspectorCss = `
         font-size: var(--font-size-smaller);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+        user-select: none;
     }
 
     .geometry-table th, .geometry-table td { padding: var(--space-2) var(--space-8); text-align: right; }

@@ -420,6 +420,32 @@ export function selectionAfterClick(
 }
 
 /**
+ * The ids a drag over the rows selects: the run from the row it began on to the row it is over,
+ * over the rows as drawn, and that run alone - a row the drag has left again is let go of.
+ */
+export function selectionAfterDrag(
+    rows: readonly TreeRow[],
+    from: string,
+    over: string,
+): { selected: Set<string>; anchor: string } {
+    const start = rows.findIndex((row) => row.node.id === from);
+    const end = rows.findIndex((row) => row.node.id === over);
+
+    if (start === -1 || end === -1) {
+        return { selected: new Set([over]), anchor: over };
+    }
+
+    return {
+        selected: new Set(
+            rows
+                .slice(Math.min(start, end), Math.max(start, end) + 1)
+                .map((row) => row.node.id),
+        ),
+        anchor: from,
+    };
+}
+
+/**
  * The ids one visibility checkbox should apply to.
  *
  * Ticking a row inside a selection moves the WHOLE selection - that is the point of selecting - but

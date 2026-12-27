@@ -897,6 +897,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   burst emitter named as a trail drags none, as in the game
 - **Death effects the game never plays** - an emitter named for a particle's death fired whatever it was. As
   in the game, only a burst emitter without a delay fires, and its burst count is a count of deaths
+- **Text selected in trees and tables** - a drag or a shift-click over a tree's rows or a table's cells
+  selected their characters, as on a page of text. A row or a cell is selected as one, and a drag over the
+  model tree selects the rows it passes
 
 ### Diagnostic IDs
 

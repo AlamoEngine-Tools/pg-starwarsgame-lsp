@@ -13,6 +13,7 @@ import {
     filterTree,
     meshPlacement,
     selectionAfterClick,
+    selectionAfterDrag,
     toggleSelected,
     toggleTargets,
     type TreeItem,
@@ -306,6 +307,38 @@ describe("visibleTreeRows", () => {
 describe("selectionAfterClick", () => {
     const rows = visibleTreeRows(buildTree(ITEMS), new Set());
     const plain = { ctrl: false, shift: false };
+
+    /** A drag over the rows selects the rows it passes, as a drag over a list does everywhere. */
+    describe("selectionAfterDrag", () => {
+        const ids = rows.map((row) => row.node.id);
+
+        it("selects the run of rows from where it began to where it is", () => {
+            const after = selectionAfterDrag(rows, ids[1], ids[3]);
+
+            assert.deepEqual([...after.selected], ids.slice(1, 4));
+            assert.equal(after.anchor, ids[1]);
+        });
+
+        it("selects the same run when it goes upwards", () => {
+            const after = selectionAfterDrag(rows, ids[3], ids[1]);
+
+            assert.deepEqual([...after.selected], ids.slice(1, 4));
+            assert.equal(after.anchor, ids[3]);
+        });
+
+        it("lets go of the rows it has left again", () => {
+            const after = selectionAfterDrag(rows, ids[1], ids[1]);
+
+            assert.deepEqual([...after.selected], [ids[1]]);
+        });
+
+        it("selects the row it is over when the row it began on is no longer drawn", () => {
+            const after = selectionAfterDrag(rows, "gone", ids[2]);
+
+            assert.deepEqual([...after.selected], [ids[2]]);
+            assert.equal(after.anchor, ids[2]);
+        });
+    });
 
     it("replaces the selection on a plain click", () => {
         const after = selectionAfterClick(

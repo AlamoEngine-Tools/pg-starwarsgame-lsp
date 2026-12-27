@@ -3,7 +3,7 @@
 
 // The Model tree: every bone, mesh and proxy, filtered, folded and switched row by row.
 
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useRef } from "react";
 import type { ModelTree } from "../useModelTree";
 import * as l10n from "@vscode/l10n";
 import { IconButton } from "../../shared/Button";
@@ -17,7 +17,7 @@ import {
 } from "../previewLabels";
 import { Icon } from "../../shared/Icon";
 import { TreeRow } from "../../shared/TreeRow";
-import { selectionAfterClick } from "../previewTree";
+import { selectionAfterClick, selectionAfterDrag } from "../previewTree";
 import { becauseText } from "../visibility";
 import { rowEye } from "../rowEye";
 import { treeMinHeight } from "../treeSearch";
@@ -45,6 +45,9 @@ export function ModelTreeSection({
     setSelected,
     tree,
 }: ModelTreeSectionProps): React.JSX.Element {
+    // A drag over the rows: the row it began on, and whether it has come onto another since.
+    const drag = useRef<{ from: string; moved: boolean } | null>(null);
+
     return (
         <DockSection
             title={l10n.t("Model tree")}
@@ -132,7 +135,55 @@ export function ModelTreeSection({
                                     : `${node.name}
 ${becauseText(node.because)}`
                             }
+                            onPointerDown={(event) => {
+                                // A drag begins with a plain press on the row itself. The eye
+                                // and the twisty are controls of their own, and a press with
+                                // a key held is a click that adds to the selection.
+                                const plain =
+                                    event.button === 0 &&
+                                    !(
+                                        event.ctrlKey ||
+                                        event.metaKey ||
+                                        event.shiftKey
+                                    );
+                                const onControl =
+                                    (event.target as Element).closest(
+                                        "button, .twisty",
+                                    ) !== null;
+
+                                drag.current =
+                                    plain && !onControl
+                                        ? { from: node.id, moved: false }
+                                        : null;
+                            }}
+                            onPointerEnter={(event) => {
+                                const dragged = drag.current;
+                                if (dragged === null) {
+                                    return;
+                                }
+                                // Let go of somewhere off the rows: the drag is over.
+                                if ((event.buttons & 1) === 0) {
+                                    drag.current = null;
+                                    return;
+                                }
+
+                                dragged.moved = true;
+                                const after = selectionAfterDrag(
+                                    tree.treeRows,
+                                    dragged.from,
+                                    node.id,
+                                );
+                                setSelected(after.selected);
+                                setAnchor(after.anchor);
+                            }}
                             onClick={(event) => {
+                                // The end of a drag that came back to the row it began on:
+                                // the drag has selected already.
+                                if (drag.current?.moved === true) {
+                                    drag.current = null;
+                                    return;
+                                }
+
                                 // Clicking the row that is ALREADY the whole
                                 // selection clears it. There was no other way out
                                 // of a selection at all - the box and the axes

@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
     dockChromeCss,
     dockHeaderCss,
+    inspectorCss,
     rotarySwitchCss,
     stageChromeCss,
     stageFlyoutCss,
@@ -56,6 +57,23 @@ describe("dockChromeCss", () => {
     it("keeps the dialog box from scrolling, so the body scrolls instead", () => {
         assert.match(dockChromeCss, /\.modal\s*\{[^}]*overflow:\s*hidden/);
         assert.match(dockChromeCss, /\.modal-body\s*\{[^}]*overflow-y:\s*auto/);
+    });
+
+    /**
+     * A row of a tree and a cell of a table are things to select, not text to paint over. Left to
+     * the page's default a drag selected the characters from the press to the pointer, across
+     * every row and cell between, and a shift-click the run of text between two rows.
+     */
+    it("lets no drag select the characters of a tree row or of a table", () => {
+        assert.match(dockChromeCss, /\.tree-row\s*\{[^}]*user-select:\s*none/);
+        assert.match(
+            dockChromeCss,
+            /\.data-table\s*\{[^}]*user-select:\s*none/,
+        );
+        assert.match(
+            inspectorCss,
+            /\.geometry-table\s*\{[^}]*user-select:\s*none/,
+        );
     });
 
     // Without border-box the hook writes back a border-box measurement as a content-box width, and
