@@ -304,6 +304,10 @@ export class PartAssembly {
         };
         this.context.parts.set(id, part);
 
+        // What "the model" measures has changed. A turret model that lands before its hull is the
+        // hull for that moment, and a span remembered then was one turret's.
+        this.context.cameraRig.forgetSpan();
+
         // Whatever was waiting for THIS part can hang on its bones now.
         this.mountWaitingOn(id);
 
@@ -438,6 +442,7 @@ export class PartAssembly {
         disposeTree(part.root);
         this.context.parts.delete(partId);
         this.hiddenParts.delete(partId);
+        this.context.cameraRig.forgetSpan();
 
         // Nor is it hung on its host later, if it was still waiting for one.
         for (const [host, waiting] of this.waiting) {

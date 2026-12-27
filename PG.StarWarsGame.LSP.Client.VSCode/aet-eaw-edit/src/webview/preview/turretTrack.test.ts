@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { axisRange } from "./turretHandles";
 import {
     knobPoint,
+    reachOf,
     stopTicks,
     trackPlane,
     trackPoint,
@@ -153,15 +154,23 @@ describe("knobPoint", () => {
 });
 
 describe("trackRadius", () => {
-    // The same gizmo has to be grabbable on a speeder and not swallow a Star Destroyer.
-    it("scales with the subject", () => {
-        close(trackRadius(600), 36, "600-unit hull");
-        close(trackRadius(200), 12, "200-unit hull");
+    // Around the turret it turns. Measured on a mod's Star Destroyer: its turrets reach 15 units
+    // from their bone on a hull 1,232 units across, and a track sized from the hull stood 74 units
+    // out, five turrets wide.
+    it("sits just outside what the turret carries, whatever the size of the hull", () => {
+        close(trackRadius(1232, 16), 20, "a turret on a 1,232-unit hull");
+        close(trackRadius(40, 16), 20, "the same turret on a 40-unit hull");
     });
 
-    it("never shrinks below something a pointer can hit", () => {
-        assert.equal(trackRadius(0), 6);
-        assert.equal(trackRadius(10), 6);
+    // A turret bone with no geometry of its own: the hull is all there is to size it against.
+    it("is a small part of the hull for a turret that carries nothing", () => {
+        close(trackRadius(600, 0), 36, "600-unit hull");
+        close(trackRadius(200, 0), 12, "200-unit hull");
+    });
+
+    it("never shrinks below something a pointer can hit where the hull decides", () => {
+        assert.equal(trackRadius(0, 0), 6);
+        assert.equal(trackRadius(10, 0), 6);
     });
 
     /**
@@ -171,8 +180,28 @@ describe("trackRadius", () => {
      */
     it("keeps a track small enough that many of them stay separable", () => {
         assert.ok(
-            trackRadius(600) < 600 / 8,
-            `${trackRadius(600)} is not a small part of the hull`,
+            trackRadius(600, 0) < 600 / 8,
+            `${trackRadius(600, 0)} is not a small part of the hull`,
         );
+    });
+});
+
+describe("reachOf", () => {
+    const cube = { min: { x: -2, y: -2, z: -2 }, max: { x: 2, y: 2, z: 2 } };
+
+    it("is how far the farthest corner of what a turret carries is from its bone", () => {
+        close(reachOf([cube]), Math.sqrt(12), "a cube about the bone");
+        close(
+            reachOf([
+                cube,
+                { min: { x: 0, y: -1, z: 0 }, max: { x: 12, y: 4, z: 3 } },
+            ]),
+            13,
+            "a barrel reaching forward",
+        );
+    });
+
+    it("is nothing for a turret that carries nothing", () => {
+        assert.equal(reachOf([]), 0);
     });
 });

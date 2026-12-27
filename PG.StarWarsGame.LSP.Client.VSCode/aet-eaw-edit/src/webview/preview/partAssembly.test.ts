@@ -71,6 +71,7 @@ function assemblyWith(): {
             dropBillboards: (nodes: ReadonlySet<THREE.Object3D>) =>
                 billboards.push([...nodes]),
             batch: (work: () => void) => work(),
+            forgetSpan: () => undefined,
         },
         particles: {
             // Only the wreck carries effects.
@@ -118,11 +119,13 @@ function loaderWith(): {
     modelRoot: THREE.Group;
     parts: Map<string, LoadedPart>;
     scene: (name: "hull" | "turret") => ParsedModel;
+    spansForgotten: () => number;
 } {
     const modelRoot = new THREE.Group();
     const scaledRoot = new THREE.Group();
     modelRoot.add(scaledRoot);
     const parts = new Map<string, LoadedPart>();
+    let spans = 0;
     const make = (name: "hull" | "turret"): THREE.Group => {
         const root = new THREE.Group();
         if (name === "hull") {
@@ -158,6 +161,9 @@ function loaderWith(): {
                 collectBillboards: idle,
                 dropBillboards: idle,
                 batch: (work: () => void) => work(),
+                forgetSpan: () => {
+                    spans++;
+                },
             },
             animation: {
                 registerPart: idle,
@@ -181,6 +187,7 @@ function loaderWith(): {
             visibility: new Map(),
             leavesPose: new Map(),
         }),
+        spansForgotten: () => spans,
     };
 }
 
@@ -245,6 +252,20 @@ describe("PartAssembly", () => {
             "a forgotten or removed turret was hung on the new hull",
         );
         assert.equal(other.root.parent, null);
+    });
+
+    // The span sizes the arcs and the marks, and the camera rig remembers it. A turret model that
+    // lands before its hull is the hull for that moment, so the span remembered then was one
+    // turret's: a ship 1,232 units across measured 26.
+    it("has the model's span measured again when a part arrives or leaves", async () => {
+        const { assembly, scene, spansForgotten } = loaderWith();
+
+        await assembly.addPart("hp:Gun", scene("turret"), "hull", "Turret");
+        assert.equal(spansForgotten(), 1);
+        await assembly.addPart("hull", scene("hull"));
+        assert.equal(spansForgotten(), 2);
+        assembly.removePart("hp:Gun");
+        assert.equal(spansForgotten(), 3);
     });
 
     it("knows the hull and each subject's parts", () => {

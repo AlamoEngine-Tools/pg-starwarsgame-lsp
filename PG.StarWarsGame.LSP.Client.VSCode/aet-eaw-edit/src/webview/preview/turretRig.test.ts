@@ -81,8 +81,12 @@ const anchorsUnder = (node: THREE.Object3D): THREE.Object3D[] =>
 /**
  * Turrets in front of a real camera, for hover: each a bone under a mount with a 4-unit box mesh, at the
  * position given. The camera stands 30 units out on +Z looking at the origin; the canvas is 100 px square.
+ * The whole model is drawn at `modelScale`.
  */
-function hoverRig(turrets: { name: string; at: [number, number, number] }[]): {
+function hoverRig(
+    turrets: { name: string; at: [number, number, number] }[],
+    modelScale = 1,
+): {
     rig: TurretRig;
     mounts: Map<string, THREE.Object3D>;
     handles: TurretHandle[];
@@ -108,6 +112,7 @@ function hoverRig(turrets: { name: string; at: [number, number, number] }[]): {
         bones.set(turret.name.toLowerCase(), bone);
         mounts.set(turret.name, mount);
     }
+    root.scale.setScalar(modelScale);
     root.updateMatrixWorld(true);
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
     camera.position.set(0, 0, 30);
@@ -142,7 +147,7 @@ function hoverRig(turrets: { name: string; at: [number, number, number] }[]): {
         cameraRig: { modelSpan: () => 10 },
         levels: { drawn: () => true },
         animation: { active: { restPose: new Map() } },
-        modelScale: 1,
+        modelScale,
     });
     const rig = new TurretRig(context, { onTurretAimed: null });
     const handles = turrets.map((turret) => ({
@@ -653,7 +658,8 @@ describe("TurretRig", () => {
             }
         });
         const at = knob!.getWorldPosition(new THREE.Vector3());
-        camera.position.set(at.x, at.y, at.z + 1.5);
+        // One unit off a knob 0.35 across its radius: 37 px of the 100 px canvas.
+        camera.position.set(at.x, at.y, at.z + 1);
         camera.lookAt(at);
         camera.updateMatrixWorld(true);
 
@@ -671,6 +677,36 @@ describe("TurretRig", () => {
         rig.onPointerUp();
         assert.equal(rig.grabKnob(pointerAt(knob.x + 30, knob.y)), false);
     });
+
+    // Measured on a mod's Star Destroyer: turrets of 13 to 18 units on a hull 1,232 units across,
+    // whose handles were drawn 74 units out. The 4-unit box here reaches the square root of 12 from
+    // its bone.
+    for (const modelScale of [1, 2]) {
+        it(`draws a turret's handles around the turret at model scale ${modelScale}`, () => {
+            const { rig, mounts, handles } = hoverRig(
+                [{ name: "Turret", at: [5, 0, 0] }],
+                modelScale,
+            );
+            rig.setTurretHandles(handles, new Set([handles[0].id]));
+            const mount = mounts.get("Turret")!;
+            mount.updateMatrixWorld(true);
+            let knob: THREE.Object3D | undefined;
+            anchorsUnder(mount)[0].traverse((node) => {
+                if (node instanceof THREE.Mesh && knob === undefined) {
+                    knob = node;
+                }
+            });
+
+            const out = knob!
+                .getWorldPosition(new THREE.Vector3())
+                .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
+
+            assert.ok(
+                Math.abs(out - 1.25 * Math.sqrt(12) * modelScale) < 1e-6,
+                `the knob is ${out} from its turret`,
+            );
+        });
+    }
 
     it("shows a grab cursor over a knob, grabbing while it is dragged, and none elsewhere", () => {
         const { rig, mounts, handles, camera, canvas } = hoverRig([

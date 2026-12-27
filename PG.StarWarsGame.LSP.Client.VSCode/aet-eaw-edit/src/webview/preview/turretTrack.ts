@@ -133,19 +133,57 @@ export function knobPoint(
 }
 
 /**
- * How big a handle should be on this subject.
+ * How big a handle should be on this turret.
  *
- * A fraction of the model rather than a constant: the same gizmo has to be grabbable on a 40-unit
- * speeder and not swallow a 600-unit hull. Clamped at the bottom so a very small subject still
- * leaves a knob big enough to hit.
+ * Around the turret it turns: just outside the farthest thing its bone carries, so a track sits
+ * round its turret however large the hull is. It was a fraction of the whole model, which swallowed
+ * the turrets of a capital ship: measured on a mod's Star Destroyer, turrets reaching 15 units from
+ * their bone on a hull 1,232 units across had tracks 74 units out.
  *
- * The fraction is MEASURED rather than chosen. At 0.18 the Gargantuan's six turret tracks each
+ * A turret bone that carries no geometry has only the hull to go by, and there the fraction of the
+ * model stands, clamped at the bottom so a very small subject still leaves a knob big enough to
+ * hit. That fraction is MEASURED rather than chosen. At 0.18 the Gargantuan's six turret tracks each
  * reached about a third of the hull's length and overlapped one another into a cyan thicket - and
- * six is a modest count, where a Star Destroyer carries dozens. At 0.06 each track sits around the
- * turret it belongs to, which is what makes twenty of them separable.
+ * six is a modest count, where a Star Destroyer carries dozens.
+ *
+ * Both lengths are in the model's own units, before the scale it is drawn at.
  */
-export function trackRadius(modelSpan: number): number {
+export function trackRadius(modelSpan: number, turretReach: number): number {
+    if (turretReach > 0) {
+        return turretReach * TRACK_REACH_MARGIN;
+    }
+
     return Math.max(modelSpan * TRACK_SPAN_FRACTION, MIN_TRACK_RADIUS);
+}
+
+/** How far outside the turret's farthest corner its track runs. */
+const TRACK_REACH_MARGIN = 1.25;
+
+/** A box by its two corners, in the space of the bone that carries it. */
+export interface ReachBox {
+    min: { x: number; y: number; z: number };
+    max: { x: number; y: number; z: number };
+}
+
+/**
+ * How far what a turret carries reaches from its bone: the farthest corner of any of its boxes.
+ * Nothing for a turret that carries nothing.
+ */
+export function reachOf(boxes: readonly ReachBox[]): number {
+    let reach = 0;
+
+    for (const { min, max } of boxes) {
+        reach = Math.max(
+            reach,
+            Math.hypot(
+                Math.max(Math.abs(min.x), Math.abs(max.x)),
+                Math.max(Math.abs(min.y), Math.abs(max.y)),
+                Math.max(Math.abs(min.z), Math.abs(max.z)),
+            ),
+        );
+    }
+
+    return reach;
 }
 
 const TRACK_SPAN_FRACTION = 0.06;

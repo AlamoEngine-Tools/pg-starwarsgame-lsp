@@ -863,6 +863,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Wrong sprite from a particle texture sheet** - from some camera positions an effect drew the wrong part of
   its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
   for each particle, no longer for each pixel
+- **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
+  stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
+  arrived before its hull was also measured as that turret alone, which sized its fire arcs
 
 ### Diagnostic IDs
 
