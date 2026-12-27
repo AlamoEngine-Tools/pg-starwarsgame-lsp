@@ -436,7 +436,9 @@ public static class AloParticleReader
                 0x05 => p with { TriangleCount = ReadInt32(bytes, at) + 1 },
                 0x07 => p with { UseBursts = bytes[at] != 0 },
                 0x08 => p with { LinkToSystem = bytes[at] != 0 },
-                // Stored positive, applied inward.
+                // Measured: the game moves a particle away from the emitter's middle at a positive
+                // stored value. The inward speed and the inward acceleration are handed on negated,
+                // so that their names hold.
                 0x09 => p with { InwardSpeed = -ReadSingle(bytes, at) },
                 0x0A => p with { Acceleration = ReadVector3(bytes, at) },
                 0x0B => p with { InwardAcceleration = -ReadSingle(bytes, at) },

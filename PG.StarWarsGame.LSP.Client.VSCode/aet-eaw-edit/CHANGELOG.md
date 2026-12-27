@@ -880,6 +880,18 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **First particle of an effect one interval late** - a continuous emitter waited one interval of its rate
   before its first particle, a whole second for a one-a-second engine glow. It emits the moment it starts, and
   a new particle stands where the time since its moment puts it, whatever the frame rate
+- **Particles of a moving effect in clumps** - a new particle stood where the frame had its emitter, so the
+  particles of a moving or turning effect lay a frame's travel apart. Each is born where the emitter was at
+  its own moment, and the bursts of a burst emitter are timed the same way
+- **Linked effect not turning with its bone** - the particles of an emitter linked to its system went along
+  with the bone and stayed unturned as it turned. They go round with it as well
+- **Particle moved by the emitter's speed twice** - a particle of a link strength took its share of the
+  emitter's speed into its own and was carried by the same share every frame. It is carried, and no more
+- **Short-lived particles never drawn** - a particle that lives shorter than a frame was dropped before it
+  was drawn. It is drawn for the frame it is emitted in and ends with the next
+- **Inward speed and acceleration the wrong way round** - a particle with an inward speed or an inward
+  acceleration moved towards its emitter where the game moves it away, and the reverse. The acceleration also
+  kept the direction the particle was born in; it acts along the line from the emitter to the particle
 
 ### Diagnostic IDs
 

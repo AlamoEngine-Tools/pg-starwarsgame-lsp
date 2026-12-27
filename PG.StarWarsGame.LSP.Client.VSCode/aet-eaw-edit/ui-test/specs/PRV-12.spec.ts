@@ -31,11 +31,11 @@ async function newborn(file: string, emitter: string): Promise<{ declared: Emitt
                 for (const p of e.particles.filter((x) => x.age < 0.06)) {
                     positions.push(p.drawn);
                 }
-                // The cube's own part: the outward push along the birth direction taken off.
+                // The cube's own part: what the inward speed took off along the birth direction, put back.
                 speeds.push(
                     ...e.particles
                         .filter((x) => x.age < 0.06)
-                        .map((p) => p.velocity.map((v, axis) => v - p.inward[axis] * e.inwardSpeed)),
+                        .map((p) => p.velocity.map((v, axis) => v + p.inward[axis] * e.inwardSpeed)),
                 );
             }
             await pause(100);

@@ -312,10 +312,11 @@ function lerp(a: number, b: number, t: number): number {
  *
  * Measured in the game: an emission belongs to a MOMENT, not to a frame. A continuous emitter emits
  * one particle the moment its delay has passed and one more for every interval of its rate after
- * that; a step emits the moments that have come up since the last one, and each new particle is
- * stepped on by how long before the end of the step its moment fell. So the count over a second
- * is the rate whatever the frame time is - at 40 a second and a 16ms frame no moment is rounded
- * away - and where a particle is never depends on the frame it was emitted in.
+ * that; a burst emitter does the same with a whole burst at each moment, a burst delay apart. A
+ * step emits the moments that have come up since the last one, and each new particle is moved on by
+ * how long before the end of the step its moment fell. So the count over a second is the rate
+ * whatever the frame time is - at 40 a second and a 16ms frame no moment is rounded away - and
+ * where a particle is never depends on the frame it was emitted in.
  *
  * The clock used to add up rate times step and emit the whole part, which put the first particle
  * one interval after the start: a second late for a one-a-second engine glow.
@@ -323,18 +324,20 @@ function lerp(a: number, b: number, t: number): number {
 export class SpawnClock {
     private elapsed = 0;
     private burstsFired = 0;
-    private nextBurst: number;
-    /** How many of a continuous emitter's moments have come up so far. */
+    /** How many of the emitter's moments have come up so far. */
     private moments = 0;
     /**
      * How long before the end of the step just taken each of its particles' moments fell, one
      * entry a particle, in seconds. What {@link advance} returns is its length.
      */
     readonly lags: number[] = [];
+    /**
+     * Whether the step just taken emitted the emitter's first moment. Measured: that one takes the
+     * emitter where the frame has it, every later one where the emitter was at its moment.
+     */
+    first = false;
 
-    constructor(private readonly emitter: AlamoEmitter) {
-        this.nextBurst = emitter.properties.initialDelay;
-    }
+    constructor(private readonly emitter: AlamoEmitter) {}
 
     /** True once a burst emitter has fired every burst it was given. */
     get finished(): boolean {
@@ -350,6 +353,7 @@ export class SpawnClock {
     advance(dt: number): number {
         this.elapsed += dt;
         this.lags.length = 0;
+        this.first = false;
 
         const properties = this.emitter.properties;
         // The time since the delay passed, which is what every moment is counted from.
@@ -358,47 +362,49 @@ export class SpawnClock {
             return 0;
         }
 
-        if (properties.useBursts) {
-            const limit = properties.burstCount;
-
-            while (
-                this.elapsed >= this.nextBurst &&
-                (limit === 0 || this.burstsFired < limit)
-            ) {
-                for (let i = 0; i < properties.particlesPerBurst; i++) {
-                    this.lags.push(this.elapsed - this.nextBurst);
-                }
-                this.burstsFired++;
-                this.nextBurst += Math.max(properties.burstDelay, 1e-4);
-            }
-
-            return this.lags.length;
-        }
-
-        if (!(properties.particlesPerSecond > 0)) {
+        const bursts = properties.useBursts;
+        if (!bursts && !(properties.particlesPerSecond > 0)) {
             return 0;
         }
 
-        // Measured: the first emission is the one particle of the first moment, however much time
-        // the step covers. The moments it passed over are made up for in the next step, each
-        // stepped on to where it would be by then.
+        // A moment of a burst emitter is a whole burst, and one that emits counts as one of its
+        // bursts.
+        const limit = bursts ? properties.burstCount : 0;
+        const emit = (lag: number): void => {
+            const count = bursts ? properties.particlesPerBurst : 1;
+            for (let i = 0; i < count; i++) {
+                this.lags.push(lag);
+            }
+            this.burstsFired++;
+        };
+
+        // Measured: the first emission is the first moment alone, however much time the step
+        // covers. The moments it passed over are made up for in the next step, each moved on to
+        // where it would be by then.
         if (this.moments === 0) {
             this.moments = 1;
-            this.lags.push(since);
-            return 1;
+            this.first = true;
+            emit(since);
+            return this.lags.length;
         }
 
         // By count rather than by adding the interval up, so that no moment is lost to rounding.
         // The game compares in floats and leaves a moment that falls exactly on the end of a step
-        // to the next one; stepped on as it is, the particle is in the same place either way.
-        const interval = 1 / properties.particlesPerSecond;
-        while (this.moments * interval <= since + MOMENT_SLACK) {
+        // to the next one; moved on as it is, the particle is in the same place either way.
+        const interval = bursts
+            ? Math.max(properties.burstDelay, 1e-4)
+            : 1 / properties.particlesPerSecond;
+        while (
+            this.moments * interval <= since + MOMENT_SLACK &&
+            (limit === 0 || this.burstsFired < limit)
+        ) {
             const lag = Math.max(0, since - this.moments * interval);
             this.moments++;
 
-            // Measured: a moment that lies further back than a particle lives emits nothing.
+            // Measured: a moment that lies further back than a particle lives emits nothing, and
+            // is not counted as a burst.
             if (lag < properties.lifetime) {
-                this.lags.push(lag);
+                emit(lag);
             }
         }
 
@@ -528,15 +534,15 @@ export function spawnParticle(emitter: AlamoEmitter, random: Random): Particle {
 
     return {
         position,
-        // `initialSpeed -= normpos * inwardSpeed`, with the reader having already negated the
-        // stored value - so adding it here throws the particle outward exactly as the file asks.
-        // Half the corpus sets this, and it was doing nothing at all.
+        // Measured in the game: moved along the direction it was born in at the stored value, away
+        // from the emitter's middle for a positive one. The reader hands over minus the stored
+        // value - an inward speed, as the name says - so it is taken off here.
         // No wind here. Measured in the game: the birth path reads no wind at all; the wind is a
         // per-frame acceleration applied in `stepParticle`.
         velocity: {
-            x: speed.x + inward.x * properties.inwardSpeed,
-            y: speed.y + inward.y * properties.inwardSpeed,
-            z: speed.z + inward.z * properties.inwardSpeed,
+            x: speed.x - inward.x * properties.inwardSpeed,
+            y: speed.y - inward.y * properties.inwardSpeed,
+            z: speed.z - inward.z * properties.inwardSpeed,
         },
         inward,
         age: 0,
@@ -605,7 +611,7 @@ export function accelerationIn(properties: AlamoEmitter["properties"]): Vec3 {
 }
 
 /**
- * Advances one particle.
+ * Advances one particle: ages it, and moves it unless that ended its life.
  *
  * Returns false when it has died, so the caller can retire it.
  */
@@ -616,13 +622,40 @@ export function stepParticle(
     groundY = 0,
     acceleration: Vec3 = accelerationIn(emitter.properties),
     wind: Vec3 = { x: 0, y: 0, z: 0 },
+    pull: Vec3 | null = null,
 ): boolean {
-    const properties = emitter.properties;
-
     particle.age += dt;
     if (particle.age >= particle.lifetime) {
         return false;
     }
+
+    moveParticle(particle, emitter, dt, groundY, acceleration, wind, pull);
+
+    return true;
+}
+
+/**
+ * Moves one particle on by a time, without ageing it and without asking whether its life is over.
+ *
+ * Its own step because the game has it so: a new particle is moved on by the time since its moment
+ * as it is emitted, and whether a particle's life is over is asked once a frame, when all of them
+ * are updated.
+ *
+ * `pull` is the direction the inward acceleration acts along. Measured in the game: from where the
+ * emitter stands to where the particle is now, away from the emitter for a positive stored value.
+ * Only the caller knows where the emitter stands; with none given it is the origin of the
+ * particle's own coordinates.
+ */
+export function moveParticle(
+    particle: Particle,
+    emitter: AlamoEmitter,
+    dt: number,
+    groundY = 0,
+    acceleration: Vec3 = accelerationIn(emitter.properties),
+    wind: Vec3 = { x: 0, y: 0, z: 0 },
+    pull: Vec3 | null = null,
+): void {
+    const properties = emitter.properties;
 
     particle.velocity.x += acceleration.x * dt;
     particle.velocity.y += acceleration.y * dt;
@@ -638,13 +671,14 @@ export function stepParticle(
         particle.velocity.z += wind.z * gust;
     }
 
-    // Pulls along the direction the particle was BORN in - `normpos`, fixed at spawn. Stored
-    // positive and negated by the reader, so adding it here moves the way the file asks.
+    // The reader hands over minus the stored value - an inward acceleration, as the name says - so
+    // it is taken off along the line that points away from the emitter.
     if (properties.inwardAcceleration !== 0) {
         const scale = properties.inwardAcceleration * dt;
-        particle.velocity.x += particle.inward.x * scale;
-        particle.velocity.y += particle.inward.y * scale;
-        particle.velocity.z += particle.inward.z * scale;
+        const along = pull ?? awayFromOrigin(particle.position);
+        particle.velocity.x -= along.x * scale;
+        particle.velocity.y -= along.y * scale;
+        particle.velocity.z -= along.z * scale;
     }
 
     particle.position.x += particle.velocity.x * dt;
@@ -662,8 +696,20 @@ export function stepParticle(
             groundY,
         );
     }
+}
 
-    return true;
+const AWAY = { x: 0, y: 0, z: 0 };
+
+/** The direction from the origin to a place, or no direction at all for the origin itself. */
+function awayFromOrigin(at: Vec3): Vec3 {
+    const far = Math.hypot(at.x, at.y, at.z);
+    const share = far > 0 ? 1 / far : 0;
+
+    AWAY.x = at.x * share;
+    AWAY.y = at.y * share;
+    AWAY.z = at.z * share;
+
+    return AWAY;
 }
 
 function applyGround(

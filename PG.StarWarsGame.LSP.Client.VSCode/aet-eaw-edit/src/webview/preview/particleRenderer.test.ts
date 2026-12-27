@@ -14,6 +14,7 @@ import { AlamoMaterial } from "./alamoMaterial";
 import { SORT_UNIT, type SortUnit } from "./drawOrder";
 import type { TranslatedEffect } from "./fx/effect";
 import type { FxMaterialState } from "./fx/renderState";
+import type { EmissionMesh } from "./meshEmission";
 import {
     emitter,
     properties,
@@ -227,6 +228,70 @@ describe("following the emitter", () => {
         return { bone, instance };
     }
 
+    /**
+     * Measured in the game: a new particle is born where the emitter was at its moment - between
+     * where the last frame had the emitter and where this one has it - except the emitter's very
+     * first, which is born where the frame has it. Born where the frame has the emitter, the
+     * particles of a moving effect stood in clumps a frame apart.
+     */
+    it("bears a particle where the emitter was at its moment, between the last frame and this one", () => {
+        const { bone, instance } = rig({});
+        // The first moment, at the origin.
+        instance.update(0.05);
+        bone.position.set(10, 0, 0);
+
+        // The next moment, a tenth of a second in, falls halfway through this step.
+        instance.update(0.1);
+
+        assert.deepEqual(
+            instance
+                .emitterParticles(0)
+                .map((p) => Math.round(p.position.x * 1e6) / 1e6)
+                .sort((a, b) => a - b),
+            [0, 5],
+        );
+    });
+
+    it("throws a particle the way the emitter faced at its moment", () => {
+        const space = new THREE.Object3D();
+        const bone = new THREE.Object3D();
+        space.add(bone);
+        const instance = new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    name: "jet",
+                    speed: volume({
+                        shape: "Point",
+                        exactValue: { x: 1, y: 0, z: 0 },
+                    }),
+                    properties: properties({
+                        particlesPerSecond: 10,
+                        lifetime: 100,
+                    }),
+                }),
+            ]),
+            new Map(),
+            1,
+            null,
+            space,
+        );
+        space.add(instance.root);
+        instance.attachTo(bone);
+        instance.update(0.05);
+        // A quarter turn about the vertical in this step: half of it by the next moment.
+        bone.rotation.set(0, 0, Math.PI / 2);
+
+        instance.update(0.1);
+
+        const { x, y } = instance.emitterParticles(0)[1].velocity;
+        assert.ok(
+            Math.abs(x - Math.SQRT1_2) < 1e-6 &&
+                Math.abs(y - Math.SQRT1_2) < 1e-6,
+            `thrown along ${x}, ${y}`,
+        );
+    });
+
     /** What three asks before it draws anything: the object and every ancestor of it. */
     function drawn(object: THREE.Object3D): boolean {
         for (
@@ -308,8 +373,8 @@ describe("following the emitter", () => {
     });
 
     /**
-     * `EmitterTranslaterPlugin` adds the emitter's translation delta to every live particle, which
-     * is what keeps an engine wash sitting in its nozzle as the ship flies.
+     * A linked emitter's particles go wherever it goes, which is what keeps an engine wash sitting
+     * in its nozzle as the ship flies.
      */
     it("carries a linked effect along", () => {
         const { bone, instance } = rig({ linkToSystem: true });
@@ -338,28 +403,254 @@ describe("following the emitter", () => {
     });
 
     /**
-     * The other half of `parentLinkStrength`: a particle is born already carrying the emitter's
-     * own motion, so debris thrown from a moving hull keeps up with it.
+     * Measured in the game: a particle takes no share of the emitter's speed into its own. The
+     * emitter's speed moves every particle of a link strength a frame at a time, the new ones for
+     * the time since their moment - so once the emitter stands, they stand.
      */
-    it("inherits the emitter`s velocity at birth", () => {
+    it("gives a new particle no share of the emitter's speed", () => {
         const { bone, instance } = rig({
             linkToSystem: false,
             parentLinkStrength: 1,
         });
 
-        instance.update(0.5);
+        instance.update(0.05);
         bone.position.set(0, 0, 10);
-        instance.update(0.5);
-        const before = instance.emitterParticles(0).length;
+        // Born on this step, while the emitter is travelling at 100 a second.
+        instance.update(0.1);
 
-        // Born on this step, while the emitter is travelling at 20/s.
-        const fresh = instance.emitterParticles(0).slice(before);
+        const fresh = instance.emitterParticles(0)[1];
+        assert.ok(fresh !== undefined, "nothing was born on the second step");
+        assert.equal(fresh.velocity.z, 0);
+    });
 
+    it("moves a new particle of a link strength with the emitter for the time since its moment", () => {
+        const { bone, instance } = rig({
+            linkToSystem: false,
+            parentLinkStrength: 0.5,
+        });
+        const heights = (): number[] =>
+            instance
+                .emitterParticles(0)
+                .map((p) => Math.round(p.position.z * 1e6) / 1e6);
+
+        instance.update(0.05);
+        bone.position.set(0, 0, 10);
+        instance.update(0.1);
+
+        // The old one went half of the way. The new one was born halfway through the step, where
+        // the emitter was then, and went half of the rest.
+        assert.deepEqual(heights(), [5, 7.5]);
+
+        // The emitter stands, and so do they.
+        instance.update(0.01);
+        assert.deepEqual(heights(), [5, 7.5]);
+    });
+
+    /** A system of these emitters anchored on a bone at the middle of its space. */
+    function anchored(
+        emitters: AlamoEmitter[],
+        mesh: EmissionMesh | null = null,
+    ): { bone: THREE.Object3D; instance: ParticleSystemInstance } {
+        const space = new THREE.Object3D();
+        const bone = new THREE.Object3D();
+        space.add(bone);
+
+        const instance = new ParticleSystemInstance(
+            "test",
+            testSystem(emitters),
+            new Map(),
+            1,
+            mesh,
+            space,
+        );
+        space.add(instance.root);
+        instance.attachTo(bone);
+
+        return { bone, instance };
+    }
+
+    /**
+     * Measured in the game: a linked emitter keeps its particles in its own space and draws them
+     * through where it stands now, so they go round with it as well as along with it.
+     */
+    it("turns a linked effect with its emitter", () => {
+        const { bone, instance } = anchored([
+            emitter({
+                name: "glow",
+                position: volume({
+                    shape: "Point",
+                    exactValue: { x: 1, y: 0, z: 0 },
+                }),
+                properties: properties({
+                    linkToSystem: true,
+                    particlesPerSecond: 10,
+                    lifetime: 100,
+                }),
+            }),
+        ]);
+
+        instance.update(0.05);
+        bone.rotation.set(0, 0, Math.PI / 2);
+        instance.update(0.01);
+
+        const { x, y } = instance.emitterParticles(0)[0].position;
         assert.ok(
-            fresh.every(
-                (particle) => Math.abs(particle.velocity.z - 20) < 0.001,
-            ),
-            `a fresh particle did not inherit the emitter's speed: ${fresh[0]?.velocity.z}`,
+            Math.abs(x) < 1e-6 && Math.abs(y - 1) < 1e-6,
+            `the particle stood at ${x}, ${y}`,
+        );
+    });
+
+    /** In the emitter's own space, so born where the frame has the emitter, whenever its moment was. */
+    it("bears a linked emitter's particle where the frame has the emitter", () => {
+        const { bone, instance } = rig({ linkToSystem: true });
+
+        instance.update(0.05);
+        bone.position.set(10, 0, 0);
+        instance.update(0.1);
+
+        assert.deepEqual(
+            instance.emitterParticles(0).map((p) => p.position.x),
+            [10, 10],
+        );
+    });
+
+    /**
+     * Measured in the game: a linked emitter does not turn the direction a particle was born in,
+     * where every other emitter does. The inward speed of a linked effect on a turned bone runs
+     * along the file's own axes.
+     */
+    it("leaves a linked emitter's birth direction as the file has it", () => {
+        const { bone, instance } = anchored([
+            emitter({
+                name: "glow",
+                position: volume({
+                    shape: "Point",
+                    exactValue: { x: 0, y: 0, z: 5 },
+                }),
+                properties: properties({
+                    linkToSystem: true,
+                    // Stored 10: away from the emitter's middle.
+                    inwardSpeed: -10,
+                    particlesPerSecond: 10,
+                    lifetime: 100,
+                }),
+            }),
+        ]);
+        // A quarter turn about the up axis, so local +Z becomes world +X.
+        bone.rotation.set(0, Math.PI / 2, 0);
+
+        instance.update(0);
+
+        const born = instance.emitterParticles(0)[0];
+        assert.ok(Math.abs(born.position.x - 5) < 1e-6, `${born.position.x}`);
+        assert.ok(Math.abs(born.inward.z - 1) < 1e-6, `${born.inward.z}`);
+        assert.ok(Math.abs(born.inward.x) < 1e-6, `${born.inward.x}`);
+        assert.ok(Math.abs(born.velocity.z - 10) < 1e-6, `${born.velocity.z}`);
+        assert.ok(Math.abs(born.velocity.x) < 1e-6, `${born.velocity.x}`);
+    });
+
+    it("turns every other emitter's inward speed with the emitter", () => {
+        const { bone, instance } = anchored([
+            emitter({
+                name: "burst",
+                position: volume({
+                    shape: "Point",
+                    exactValue: { x: 0, y: 0, z: 5 },
+                }),
+                properties: properties({
+                    inwardSpeed: -10,
+                    particlesPerSecond: 10,
+                    lifetime: 100,
+                }),
+            }),
+        ]);
+        bone.rotation.set(0, Math.PI / 2, 0);
+
+        instance.update(0);
+
+        const born = instance.emitterParticles(0)[0];
+        assert.ok(Math.abs(born.velocity.x - 10) < 1e-6, `${born.velocity.x}`);
+        assert.ok(Math.abs(born.velocity.z) < 1e-6, `${born.velocity.z}`);
+    });
+
+    /**
+     * Measured in the game: a point on a mesh is taken where the frame has the mesh, whenever the
+     * particle's moment was. Only the direction it is thrown in is the moment's.
+     */
+    it("takes a mesh emitter's point where the frame has the mesh", () => {
+        const { bone, instance } = anchored(
+            [
+                emitter({
+                    name: "sparks",
+                    properties: properties({
+                        emitFromMesh: "RandomVertex",
+                        emitFromMeshOffset: 0,
+                        particlesPerSecond: 10,
+                        lifetime: 100,
+                    }),
+                }),
+            ],
+            {
+                subMeshes: [
+                    { positions: [1, 0, 0], normals: [0, 0, 1], indices: [] },
+                ],
+            },
+        );
+
+        instance.update(0.05);
+        bone.position.set(10, 0, 0);
+        instance.update(0.1);
+
+        assert.deepEqual(
+            instance.emitterParticles(0).map((p) => p.position.x),
+            [1, 11],
+        );
+    });
+
+    /**
+     * Measured in the game: the inward acceleration acts along the line from the emitter to where
+     * the particle is now, not along the direction it was born in. The two are the same line only
+     * for a particle that never leaves it.
+     */
+    it("pulls a particle along the line from the emitter to where it is now", () => {
+        const { instance } = anchored([
+            emitter({
+                name: "swirl",
+                position: volume({
+                    shape: "Point",
+                    exactValue: { x: 1, y: 0, z: 0 },
+                }),
+                speed: volume({
+                    shape: "Point",
+                    exactValue: { x: 0, y: 10, z: 0 },
+                }),
+                properties: properties({
+                    // Stored 100: away from the emitter.
+                    inwardAcceleration: -100,
+                    particlesPerSecond: 10,
+                    lifetime: 100,
+                }),
+            }),
+        ]);
+
+        // Moved on by 0.05 along its own line: to 1.25 out and 0.5 to the side.
+        instance.update(0.05);
+        const first = instance.emitterParticles(0)[0];
+        assert.ok(
+            Math.abs(first.position.x - 1.25) < 1e-6,
+            `${first.position.x}`,
+        );
+        assert.ok(
+            Math.abs(first.position.y - 0.5) < 1e-6,
+            `${first.position.y}`,
+        );
+
+        // From there the line has a share to the side, and the pull follows it.
+        instance.update(0.04);
+        const expected = 10 + (100 * 0.04 * 0.5) / Math.hypot(1.25, 0.5);
+        assert.ok(
+            Math.abs(first.velocity.y - expected) < 1e-6,
+            `sideways at ${first.velocity.y}, not ${expected}`,
         );
     });
 
@@ -889,6 +1180,69 @@ describe("chained emitters", () => {
             puffs.every((p) => Math.abs(p.position.z - 7) < 1e-6),
             `the puff was not where its parent died: ${puffs[0].position.z}`,
         );
+    });
+
+    /**
+     * Measured in the game: a new particle is moved on by the time since its moment and is not asked
+     * whether its life is over. That is asked when the next frame updates the particles, and a
+     * particle ended there leaves its death child where it had got to. So one that lives shorter
+     * than a frame is there for the frame it was emitted in.
+     */
+    const brief = (): ParticleSystemInstance =>
+        new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    name: "debris",
+                    spawnOnDeath: 1,
+                    position: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 7 },
+                    }),
+                    speed: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 5 },
+                    }),
+                    properties: properties({
+                        particlesPerSecond: 10,
+                        lifetime: 0.05,
+                    }),
+                }),
+                emitter({
+                    name: "puff",
+                    properties: properties({
+                        particlesPerSecond: 20,
+                        lifetime: 100,
+                    }),
+                }),
+            ]),
+        );
+    const heightsOf = (instance: ParticleSystemInstance, index: number) =>
+        instance
+            .emitterParticles(index)
+            .map((p) => Math.round(p.position.z * 1e6) / 1e6);
+
+    it("keeps a new particle that has outlived itself for the frame it was emitted in", () => {
+        const instance = brief();
+
+        // Emitted a tenth of a second after its moment: risen half a unit, and twice its age.
+        instance.update(0.1);
+        assert.deepEqual(heightsOf(instance, 0), [7.5]);
+
+        // Ended by the next update. Of the two moments since, the one a tenth back is too old.
+        instance.update(0.1);
+        assert.deepEqual(heightsOf(instance, 0), [7]);
+    });
+
+    it("leaves the death child where the short-lived parent had got to", () => {
+        const instance = brief();
+
+        instance.update(0.1);
+        assert.deepEqual(heightsOf(instance, 1), []);
+        instance.update(0.1);
+
+        assert.ok(instance.emitterParticles(1).length > 0, "no death child");
+        assert.deepEqual([...new Set(heightsOf(instance, 1))], [7.5]);
     });
 });
 
@@ -2448,6 +2802,39 @@ describe("particle energy", () => {
         }
         const { x, y, z } = instance.emitterParticles(0)[0].velocity;
         assert.ok(Math.abs(Math.hypot(x, y, z) - 5) < 1e-6);
+    });
+
+    /** Measured in the game: the energy scales the speed the file throws a particle at, and no more. */
+    it("leaves what the inward speed adds out of the energy's share", () => {
+        const instance = new ParticleSystemInstance(
+            "test",
+            testSystem([
+                emitter({
+                    position: volume({
+                        shape: "Point",
+                        exactValue: { x: 1, y: 0, z: 0 },
+                    }),
+                    speed: volume({
+                        shape: "Point",
+                        exactValue: { x: 0, y: 0, z: 10 },
+                    }),
+                    properties: properties({
+                        // Stored 4: away from the emitter's middle.
+                        inwardSpeed: -4,
+                        particlesPerSecond: 100,
+                        lifetime: 100,
+                    }),
+                }),
+            ]),
+        );
+        instance.setEnergy(0.5);
+        while (instance.emitterParticles(0).length === 0) {
+            instance.update(0.01);
+        }
+
+        const { x, z } = instance.emitterParticles(0)[0].velocity;
+        assert.ok(Math.abs(x - 4) < 1e-6, `${x}`);
+        assert.ok(Math.abs(z - 5) < 1e-6, `${z}`);
     });
 
     it("draws the energy's share of a weather field, never more than all of it", () => {
