@@ -77,7 +77,11 @@ import {
     type LevelCost,
     withDeclaredStages,
 } from "./preview/levels";
-import { type ParticleGroup, particleGroups } from "./preview/particleScene";
+import {
+    groupChanges,
+    type ParticleGroup,
+    particleGroups,
+} from "./preview/particleScene";
 import { boneRowIndex } from "./preview/weaponRows";
 import { type ReticleState } from "./preview/reticles";
 import { type BreakoffAnchor } from "./preview/breakoff";
@@ -575,24 +579,28 @@ function ModelPreview(): React.JSX.Element {
      */
     const toggleGroup = useCallback(
         (group: ParticleGroup, visible: boolean): void => {
-            for (const id of group.ids) {
-                // Through the row chain like every other row, so the effects master and the level
-                // gate still get their say and nothing writes visibility behind it. The ROW is asked
-                // for: an effect merged into its proxy bone is not addressed as `particle:<id>`.
-                viewportRef.current?.rows.applyRowOverrides([
-                    {
-                        row: viewportRef.current.rows.rowForSystem(id),
-                        override:
-                            visible === null
-                                ? null
-                                : visible
-                                  ? "shown"
-                                  : "hidden",
-                    },
-                ]);
+            const rows = viewportRef.current?.rows;
+
+            if (rows === undefined) {
+                return;
             }
 
-            setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
+            // Through the row chain like every other row, so the effects master and the level gate
+            // still get their say and nothing writes visibility behind it. The ROW is asked for: an
+            // effect merged into its proxy bone is not addressed as `particle:<id>`. One run of the
+            // chain for the whole group, and each row's word as a press on that row would leave it.
+            const authored = new Map(
+                rows.treeItems().map((item) => [item.id, !item.gatedOff]),
+            );
+            rows.applyRowOverrides(
+                groupChanges(
+                    group.ids.map((id) => rows.rowForSystem(id)),
+                    visible,
+                    (row) => authored.get(row) ?? true,
+                ),
+            );
+
+            setTreeItems(rows.treeItems());
         },
         [],
     );

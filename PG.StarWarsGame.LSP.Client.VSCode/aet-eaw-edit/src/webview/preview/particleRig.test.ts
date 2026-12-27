@@ -98,6 +98,21 @@ const fire = (): ReturnType<typeof testSystem> =>
 const liveOf = (particles: ParticleRig, id: string): number =>
     particles.particleSystems.get(id)!.instance.emitterParticles(0).length;
 
+/** One burst of five sparks that live a fifth of a second: over within ten frames. */
+const burst = (): ReturnType<typeof testSystem> =>
+    testSystem([
+        emitter({
+            name: "Burst",
+            properties: properties({
+                useBursts: true,
+                burstCount: 1,
+                particlesPerBurst: 5,
+                burstDelay: 0,
+                lifetime: 0.2,
+            }),
+        }),
+    ]);
+
 /** Runs the rig `frames` steps on at 30 Hz, and returns the live count after each. */
 function run(particles: ParticleRig, id: string, frames: number): number[] {
     const counts: number[] = [];
@@ -255,6 +270,151 @@ describe("ParticleRig", () => {
                 .get("fx")!
                 .instance.heldBy.includes("stopped"),
         );
+    });
+
+    // An ability that ends takes its effect away slowly, the way it appeared - the maintainer's word
+    // on the game, seen on an interdictor's gravity well. That is what the measured stop does: no
+    // more spawning, and the particles already out finish.
+    it("lets a system the unit's rules switch off trail away, and takes it off once the air is clear", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem(
+            "fx",
+            { ...fire(), leaveParticles: true },
+            { origin: "model" },
+        );
+        run(particles, "fx", 15);
+        const before = liveOf(particles, "fx");
+        const instance = particles.particleSystems.get("fx")!.instance;
+        assert.ok(before > 0, "nothing spawned to begin with");
+
+        particles.setParticleSystemDrawn("fx", false, true);
+        assert.equal(instance.root.visible, true, "cut in the frame it ended");
+        const after = run(particles, "fx", 30);
+
+        assert.ok(after[0] >= before - 2, "the switch cut particles short");
+        for (let at = 1; at < after.length; at++) {
+            assert.ok(
+                after[at] <= after[at - 1],
+                `a particle was born at ${at}`,
+            );
+        }
+        assert.equal(after[after.length - 1], 0);
+        assert.equal(instance.root.visible, false, "drawn with nothing left");
+    });
+
+    it("runs a trailing system again when it is switched back on", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem(
+            "fx",
+            { ...fire(), leaveParticles: true },
+            { origin: "model" },
+        );
+        run(particles, "fx", 15);
+        particles.setParticleSystemDrawn("fx", false, true);
+        run(particles, "fx", 6);
+
+        particles.setParticleSystemDrawn("fx", true);
+        // Longer than a particle lives: everything in the air now was born after the switch back.
+        const again = run(particles, "fx", 20);
+        const instance = particles.particleSystems.get("fx")!.instance;
+
+        assert.ok(again[again.length - 1] > 0, "nothing was born");
+        assert.equal(instance.root.visible, true);
+        assert.deepEqual(instance.heldBy, []);
+    });
+
+    // The reader's own tick, the effects master and a level say "not on screen", which is now.
+    it("takes a system off at once when nothing says it trails away, also while it trails", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem(
+            "fx",
+            { ...fire(), leaveParticles: true },
+            { origin: "model" },
+        );
+        const instance = particles.particleSystems.get("fx")!.instance;
+        run(particles, "fx", 15);
+
+        particles.setParticleSystemDrawn("fx", false, true);
+        run(particles, "fx", 2);
+        particles.setParticleSystemDrawn("fx", false);
+        assert.equal(instance.root.visible, false);
+
+        // And one that was off already is not put back on screen to trail.
+        particles.setParticleSystemDrawn("fx", false, true);
+        assert.equal(instance.root.visible, false);
+    });
+
+    // The file's own flag, as for a stopped system: an engine glow cuts with the engine.
+    it("cuts a system that does not leave its particles, whatever switched it off", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", fire(), { origin: "model" });
+        run(particles, "fx", 15);
+
+        particles.setParticleSystemDrawn("fx", false, true);
+
+        assert.equal(
+            particles.particleSystems.get("fx")!.instance.root.visible,
+            false,
+        );
+    });
+
+    // A mod's damage fire is 84 bursts over twelve seconds and then done. Ticked on a second time it
+    // drew nothing: showing a system only ever resumed it, and a finished one has nothing to resume.
+    it("plays a system from its first frame when it is shown again after it has run", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", burst(), { origin: "model" });
+        run(particles, "fx", 30);
+        assert.equal(liveOf(particles, "fx"), 0, "the burst is still out");
+
+        particles.setParticleSystemDrawn("fx", false);
+        run(particles, "fx", 2);
+        particles.setParticleSystemDrawn("fx", true);
+        const again = run(particles, "fx", 3);
+
+        assert.ok(Math.max(...again) > 0, "shown again, it drew nothing");
+    });
+
+    it("keeps what holds a system when it plays it again", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", burst(), { origin: "model" });
+        run(particles, "fx", 30);
+        particles.setParticleSystemDrawn("fx", false);
+        particles.particleSystems.get("fx")!.instance.hold("clip", true);
+
+        particles.setParticleSystemDrawn("fx", true);
+        const held = run(particles, "fx", 3);
+
+        assert.equal(Math.max(...held), 0, "it ran while a clip held it");
+        assert.deepEqual(particles.particleSystems.get("fx")!.instance.heldBy, [
+            "clip",
+        ]);
+    });
+
+    it("leaves a system that has not run yet as it is when it is first shown", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", burst(), { origin: "model" });
+        particles.setParticleSystemDrawn("fx", false);
+        const before = particles.particleSystems.get("fx")!.instance;
+        run(particles, "fx", 5);
+
+        particles.setParticleSystemDrawn("fx", true);
+
+        assert.equal(particles.particleSystems.get("fx")!.instance, before);
+    });
+
+    // A one-shot is an event of the scene as it was, and a reset puts the subject back as it loaded.
+    // MEASURED on a mod's capital ship: the 145 explosions of its destroyed hardpoints all went off
+    // again at the reset.
+    it("drops what an event played once when every system is replayed", () => {
+        const { particles } = rigWith();
+        particles.addParticleSystem("fx", fire(), { origin: "model" });
+        particles.playOnce("explosion:a", burst());
+        run(particles, "fx", 2);
+
+        particles.restartParticles();
+        run(particles, "fx", 2);
+
+        assert.deepEqual(particles.particleSystemIds(), ["fx"]);
     });
 
     it("holds a system that arrives while stopped", () => {

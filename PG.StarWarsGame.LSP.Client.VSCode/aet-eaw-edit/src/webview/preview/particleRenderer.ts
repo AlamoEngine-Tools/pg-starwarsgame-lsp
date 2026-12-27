@@ -1640,8 +1640,10 @@ class EmitterRenderer {
  *   `part`     - the part it is anchored on is off screen, so nobody could watch it burn.
  *   `released` - it has been taken out of the scene and is finishing what it already threw.
  *   `stopped`  - the reader pressed Stop on the particle transport; a restart lifts it.
+ *   `fading`   - the unit's rules switched it off, and it stays drawn until what it threw has
+ *                finished. See `ParticleSystemInstance.setVisible`.
  */
-export type EmissionHold = "clip" | "part" | "released" | "stopped";
+export type EmissionHold = "clip" | "part" | "released" | "stopped" | "fading";
 
 /**
  * One running particle system.
@@ -1686,6 +1688,9 @@ export class ParticleSystemInstance {
      * both stop spawning and let the particles already out finish.
      */
     private readonly holds = new Set<EmissionHold>();
+
+    /** Whether the emitters have been stepped while they could spawn. See {@link hasRun}. */
+    private ran = false;
 
     /** Emitters another emitter spawns, which must not also run a clock of their own. */
     private readonly dependent: ReadonlySet<number>;
@@ -1811,6 +1816,15 @@ export class ParticleSystemInstance {
     /** Whether anything is currently holding the emitters, and what. */
     get heldBy(): EmissionHold[] {
         return [...this.holds];
+    }
+
+    /**
+     * Whether this system has run at all. One that has is somewhere in its life or past the end of
+     * it - a burst effect's whole point is its first half second - so showing it again starts it
+     * over rather than resuming it: see `ParticleRig.setParticleSystemDrawn`.
+     */
+    get hasRun(): boolean {
+        return this.ran;
     }
 
     /** The bone this system is anchored on, for the callers that describe where an effect sits. */
@@ -2056,6 +2070,7 @@ export class ParticleSystemInstance {
         // Parents first, so a child sees this step's particles and this step's deaths.
         // Gated emission reuses the `dependent` path, which is already "step, but do not spawn".
         const held = !this.spawning;
+        this.ran ||= !held && step > 0;
         const deaths: AlamoVector3[][] = new Array<AlamoVector3[]>(
             this.emitters.length,
         );
@@ -2065,6 +2080,12 @@ export class ParticleSystemInstance {
                 frame,
                 this.dependent.has(index) || held,
             );
+        }
+
+        // A system trailing away goes off screen with its last particle.
+        if (this.holds.has("fading") && this.empty) {
+            this.holds.delete("fading");
+            this.root.visible = false;
         }
 
         // The chains are emission too. A trail dragged off a particle that is still in the air
@@ -2084,8 +2105,22 @@ export class ParticleSystemInstance {
         return [...this.order];
     }
 
-    setVisible(visible: boolean): void {
-        this.root.visible = visible;
+    /**
+     * Draws the system, or takes it off screen.
+     *
+     * `trailOff` is for a system the unit's own rules have just switched off - an ability ending, a
+     * stun wearing off - whose file leaves its particles. The maintainer's word on the game: such an
+     * effect disappears slowly, the way it appeared. So it stops spawning and stays drawn until the
+     * particles already out have finished, which is what a stopped system does. Everything else
+     * takes it off at once: the reader's own tick, the effects master and a level say "not on
+     * screen", and a system that was off already is not put back to trail.
+     */
+    setVisible(visible: boolean, trailOff = false): void {
+        const trailing =
+            !visible && trailOff && this.root.visible && !this.empty;
+
+        this.hold("fading", trailing);
+        this.root.visible = visible || trailing;
     }
 
     /** The owning model's whole look, for every emitter - see `cloakFade.ts`. */

@@ -26,6 +26,7 @@ import {
     type PreviewHardpoint,
     type PreviewParticle,
 } from "../../protocol/modelPreview";
+import { type OverrideChange, setRow } from "./visibility";
 
 /**
  * Where a loaded particle system came from.
@@ -277,4 +278,18 @@ export function groupState(
     }
 
     return on === group.ids.length ? "all" : "some";
+}
+
+/**
+ * What a press on a group writes: the reader's word on each member's row, as a press on that row
+ * would write it - only where it disagrees with what the model does there. See `setRow`.
+ *
+ * `authored` says what a row does when the reader has said nothing about it.
+ */
+export function groupChanges(
+    rows: readonly string[],
+    visible: boolean,
+    authored: (row: string) => boolean,
+): OverrideChange[] {
+    return rows.flatMap((row) => setRow(row, [], visible, authored(row)));
 }

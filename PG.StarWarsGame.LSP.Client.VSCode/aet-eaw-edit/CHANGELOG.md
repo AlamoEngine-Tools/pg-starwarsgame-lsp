@@ -866,6 +866,14 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
   stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
   arrived before its hull was also measured as that turret alone, which sized its fire arcs
+- **Ability effect cut off as the ability ends** - an effect the unit's own rules switch off, such as an
+  interdictor's gravity well, vanished in one frame. It stops spawning and stays drawn until its particles
+  have finished, where its file leaves its particles
+- **Effect drawn only the first time it is shown** - an effect of finite bursts, such as a damage fire, drew
+  nothing when its row or its group was switched on a second time. An effect shown again plays from its
+  start. A group's switch also left each of its rows set by hand, and writes only what differs from the model
+- **Explosions replayed with the effects** - replaying the effects set off the explosions of the destroyed
+  hardpoints again. An explosion is played once and leaves the scene with a replay
 
 ### Diagnostic IDs
 

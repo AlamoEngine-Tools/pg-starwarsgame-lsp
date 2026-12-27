@@ -589,21 +589,51 @@ export class ParticleRig {
         // rebuilt twin to belong to.
         this.clearFadingParticles();
 
-        for (const [id, entry] of this.particleSystems) {
-            entry.instance.dispose();
-            entry.instance = this.instantiate(
-                id,
-                entry.system,
-                entry.attachToPartId,
-                entry.attachBone,
-                entry.attachBoneIndex,
-                entry.scaleFactor,
-            );
+        for (const [id, entry] of [...this.particleSystems]) {
+            // What an event played once is of the scene as it was, never of the model: it goes.
+            // MEASURED on a mod's capital ship: a reset after every hardpoint was destroyed set
+            // off all 145 explosions again.
+            if (this.transient.has(id)) {
+                this.transient.delete(id);
+                this.takeOut(id, true);
+                continue;
+            }
+
+            this.rebuild(id, entry);
         }
 
         // One refresh answers for every system - see `setParticlesVisible`.
         if (this.particleSystems.size > 0) {
             this.refreshParticleVisibility();
+        }
+    }
+
+    /**
+     * Builds one system's instance anew, from nothing.
+     *
+     * `keepHolds` for a system that is only being shown again: the clip and the hidden part that
+     * held the old instance hold the new one. Not a Stop, which a new instance takes from the
+     * transport as it stands; and not on a replay of everything, which carries no hold over.
+     */
+    private rebuild(id: string, entry: ParticleEntry, keepHolds = false): void {
+        const holds = keepHolds
+            ? entry.instance.heldBy.filter(
+                  (reason) => reason === "clip" || reason === "part",
+              )
+            : [];
+
+        entry.instance.dispose();
+        entry.instance = this.instantiate(
+            id,
+            entry.system,
+            entry.attachToPartId,
+            entry.attachBone,
+            entry.attachBoneIndex,
+            entry.scaleFactor,
+        );
+
+        for (const reason of holds) {
+            entry.instance.hold(reason, true);
         }
     }
 
@@ -649,9 +679,36 @@ export class ParticleRig {
      *
      * The chain has already weighed the effects master, the level gate and the reader, so this only
      * carries the answer - it must not weigh any of them a second time.
+     *
+     * `trailOff` says the unit's own rules switched the system off. One that leaves its particles
+     * then trails away - see `ParticleSystemInstance.setVisible` - and one that does not is cut, as
+     * the file's flag decides for a stopped system: an engine glow cuts with the engine. That the
+     * flag decides here too is taken from the stop, not measured for a rule's switch.
+     *
+     * A system shown again after it has run plays from its first frame, as one shown for the first
+     * time does: its clock is held while it is off screen, and a burst effect that has finished has
+     * nothing left to resume. A mod's damage fire is 84 bursts over twelve seconds; ticked on a
+     * second time it drew nothing.
      */
-    setParticleSystemDrawn(id: string, visible: boolean): void {
-        this.particleSystems.get(id)?.instance.setVisible(visible);
+    setParticleSystemDrawn(
+        id: string,
+        visible: boolean,
+        trailOff = false,
+    ): void {
+        const entry = this.particleSystems.get(id);
+
+        if (entry === undefined) {
+            return;
+        }
+
+        if (visible && !entry.instance.root.visible && entry.instance.hasRun) {
+            this.rebuild(id, entry, true);
+        }
+
+        entry.instance.setVisible(
+            visible,
+            trailOff && entry.system.leaveParticles,
+        );
     }
 
     /**
