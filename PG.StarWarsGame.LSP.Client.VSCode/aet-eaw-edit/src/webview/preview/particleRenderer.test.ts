@@ -799,12 +799,56 @@ describe("chained emitters", () => {
             instance.emitterMesh(0)!.userData[SORT_UNIT] as SortUnit
         ).centre;
 
-        // Five ticks at ten a second: particles at z 2, 1.5, 1, 0.5, 0 - drawn at twice that.
+        // Five ticks at ten a second: particles at z 2.5, 2, 1.5, 1, 0.5, 0 - drawn at twice that.
         for (let i = 0; i < 5; i++) {
             instance.update(0.1);
         }
 
-        assert.deepEqual(centre.toArray(), [10, 0, 2]);
+        assert.deepEqual(centre.toArray(), [10, 0, 2.5]);
+    });
+
+    /**
+     * Measured in the game: a new particle is stepped on by how long before the end of the frame its
+     * moment fell. So half a second of a ten-a-second emitter leaves the same particles in the same
+     * places whether it was drawn in five frames or in ten - born at the origin of the frame they
+     * were emitted in, they stood in clumps a frame apart.
+     */
+    it("leaves the particles where their moments put them, whatever the frame time", () => {
+        const rising = (): ParticleSystemInstance =>
+            new ParticleSystemInstance(
+                "test",
+                testSystem([
+                    emitter({
+                        name: "rising",
+                        speed: volume({
+                            shape: "Point",
+                            exactValue: { x: 0, y: 0, z: 5 },
+                        }),
+                        properties: properties({
+                            particlesPerSecond: 10,
+                            lifetime: 100,
+                        }),
+                    }),
+                ]),
+            );
+        const heights = (instance: ParticleSystemInstance): number[] =>
+            instance
+                .emitterParticles(0)
+                .map((p) => Math.round(p.position.z * 1e6) / 1e6)
+                .sort((a, b) => a - b);
+        const coarse = rising();
+        const fine = rising();
+
+        for (let i = 0; i < 5; i++) {
+            coarse.update(0.1);
+        }
+        for (let i = 0; i < 10; i++) {
+            fine.update(0.05);
+        }
+
+        // Moments at 0, 0.1 ... 0.5 seconds, each risen at five a second since.
+        assert.deepEqual(heights(coarse), [0, 0.5, 1, 1.5, 2, 2.5]);
+        assert.deepEqual(heights(fine), [0, 0.5, 1, 1.5, 2, 2.5]);
     });
 
     /** `spawnOnDeath` is the other half: three emitters in the corpus, all explosion debris. */
@@ -892,8 +936,9 @@ describe("freezing", () => {
         for (let i = 0; i < 5; i++) {
             instance.update(0.1);
         }
-        // Five steps of 0.1 s at ten a second, the last one landing exactly on the freeze time.
-        assert.equal(instance.emitterParticles(0).length, 5);
+        // Five steps of 0.1 s at ten a second, the last one landing exactly on the freeze time: one
+        // particle the moment the emitter starts and one for each tenth after it.
+        assert.equal(instance.emitterParticles(0).length, 6);
     });
 
     it("bakes the particles once the freeze time has passed and leaves them alone", () => {
@@ -917,7 +962,7 @@ describe("freezing", () => {
         for (let i = 0; i < 30; i++) {
             instance.update(0.1);
         }
-        assert.equal(instance.emitterParticles(0).length, 5);
+        assert.equal(instance.emitterParticles(0).length, 6);
     });
 
     it("never freezes an emitter whose freeze time is zero", () => {
@@ -1065,9 +1110,9 @@ describe("pre-simulation", () => {
         const instance = skipping(1);
         instance.update(0.1);
         const particles = instance.emitterParticles(0);
-        // Eleven tenths to pass one second, then the tick itself: twelve spawns at ten a second,
-        // the oldest of them a full second down the road.
-        assert.equal(particles.length, 12);
+        // Eleven tenths to pass one second, then the tick itself: twelve tenths at ten a second and
+        // the one of the start, thirteen, the oldest of them more than a second down the road.
+        assert.equal(particles.length, 13);
         assert.ok(
             particles.some((p) => p.position.z > 5),
             "nothing had travelled the skipped second",
@@ -1082,15 +1127,16 @@ describe("pre-simulation", () => {
     it("steps once more when the clock lands exactly on the skip time", () => {
         const instance = skipping(0.5);
         instance.update(0.1);
-        // Six pre-simulated steps (0.0 to 0.5 inclusive) plus the tick: seven spawns.
-        assert.equal(instance.emitterParticles(0).length, 7);
+        // Six pre-simulated steps (0.0 to 0.5 inclusive) plus the tick: seven tenths, and the one
+        // of the start.
+        assert.equal(instance.emitterParticles(0).length, 8);
     });
 
     it("pre-simulates once, on the first tick only", () => {
         const instance = skipping(1);
         instance.update(0.1);
         instance.update(0.1);
-        assert.equal(instance.emitterParticles(0).length, 13);
+        assert.equal(instance.emitterParticles(0).length, 14);
     });
 
     it("does nothing without a skip time", () => {
@@ -1104,7 +1150,7 @@ describe("pre-simulation", () => {
         const instance = skipping(1, 1);
         instance.update(0.1);
         const populated = instance.emitterParticles(0).length;
-        assert.equal(populated, 12);
+        assert.equal(populated, 13);
         instance.update(0.1);
         const baked = JSON.stringify(
             instance.emitterParticles(0).map((p) => [p.position.z, p.age]),
@@ -1179,7 +1225,10 @@ describe("depth-sorted particles", () => {
         return out;
     }
 
-    /** Five ticks at ten a second: particles at z 2, 1.5, 1, 0.5, 0 in spawn order. */
+    /**
+     * Five ticks at ten a second: one particle the moment the emitter starts and one each tenth
+     * after, at z 2.5, 2, 1.5, 1, 0.5, 0 in spawn order.
+     */
     function fill(
         instance: ParticleSystemInstance,
         view: THREE.Matrix4 | null,
@@ -1189,13 +1238,15 @@ describe("depth-sorted particles", () => {
         }
     }
 
-    const BAKE_ORDER = [2, 1.5, 1, 0.5, 0];
+    const BAKE_ORDER = [2.5, 2, 1.5, 1, 0.5, 0];
+    /** The same six, the farthest first from a camera up the z axis. */
+    const FAR_FIRST = [0, 0.5, 1, 1.5, 2, 2.5];
 
     it("draws the frozen batch back to front from the camera", () => {
         const instance = field();
         fill(instance, viewFrom(100));
         instance.update(0.1, viewFrom(100));
-        assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+        assert.deepEqual(drawnZ(instance), FAR_FIRST);
     });
 
     it("re-sorts every frame as the camera moves", () => {
@@ -1205,7 +1256,7 @@ describe("depth-sorted particles", () => {
         instance.update(0.1, viewFrom(-100));
         assert.deepEqual(drawnZ(instance), BAKE_ORDER);
         instance.update(0.1, viewFrom(100));
-        assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+        assert.deepEqual(drawnZ(instance), FAR_FIRST);
     });
 
     for (const blendMode of ["None", "DepthTransparent"] as const) {
@@ -1213,7 +1264,7 @@ describe("depth-sorted particles", () => {
             const instance = field({ blendMode });
             fill(instance, viewFrom(100));
             instance.update(0.1, viewFrom(100));
-            assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+            assert.deepEqual(drawnZ(instance), FAR_FIRST);
         });
     }
 
@@ -1236,7 +1287,7 @@ describe("depth-sorted particles", () => {
         const instance = field({ depthSort: undefined });
         fill(instance, viewFrom(100));
         instance.update(0.1, viewFrom(100));
-        assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+        assert.deepEqual(drawnZ(instance), FAR_FIRST);
     });
 
     it("keeps bake order with no camera to sort against", () => {
@@ -1264,18 +1315,18 @@ describe("depth-sorted particles", () => {
         it(`draws the live particles of the ${blendMode} mode back to front`, () => {
             const instance = field({ blendMode, freezeTime: 0 });
             fill(instance, viewFrom(100));
-            assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+            assert.deepEqual(drawnZ(instance), FAR_FIRST);
         });
     }
 
     it("re-sorts live particles every frame as the camera moves", () => {
         const instance = field({ freezeTime: 0 });
         fill(instance, viewFrom(100));
-        assert.deepEqual(drawnZ(instance), [0, 0.5, 1, 1.5, 2]);
+        assert.deepEqual(drawnZ(instance), FAR_FIRST);
 
-        // No time passes: the same five, seen from the other side.
+        // No time passes: the same six, seen from the other side.
         instance.update(0, viewFrom(-100));
-        assert.deepEqual(drawnZ(instance), [2, 1.5, 1, 0.5, 0]);
+        assert.deepEqual(drawnZ(instance), BAKE_ORDER);
     });
 
     it("leaves live additive particles in the order the emitter holds them", () => {
@@ -2384,7 +2435,8 @@ describe("particle energy", () => {
             half.update(0.1);
         }
         const born = half.emitterParticles(0).length;
-        assert.equal(full.emitterParticles(0).length, 100);
+        // A hundred and one moments in ten tenths: the one of the start, and a hundred after it.
+        assert.equal(full.emitterParticles(0).length, 101);
         assert.ok(born > 30 && born < 70, `born ${born}`);
     });
 

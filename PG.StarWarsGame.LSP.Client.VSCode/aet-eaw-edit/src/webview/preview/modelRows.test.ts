@@ -66,6 +66,8 @@ function rowsWith(options: RowsOptions = {}): {
     effectDrawn: () => boolean | undefined;
     /** Whether the effect was last said to trail away rather than be cut. */
     effectTrails: () => boolean | undefined;
+    /** Says whether the effect's proxy is tagged for the damage level shown. */
+    setEffectAtLevel: (shown: boolean) => void;
 } {
     const root = new THREE.Group();
     const rootBone = new THREE.Bone();
@@ -280,6 +282,11 @@ function rowsWith(options: RowsOptions = {}): {
         counting,
         effectDrawn: () => effectDrawn,
         effectTrails: () => effectTrails,
+        setEffectAtLevel: (shown: boolean) => {
+            (
+                particleSystems.get("hull#0") as { altVisible: boolean }
+            ).altVisible = shown;
+        },
     };
 }
 
@@ -790,6 +797,23 @@ describe("ModelRows", () => {
         assert.equal(effectDrawn(), true);
         rows.applyRowOverrides([{ row: "particle:hull#0", override: null }]);
         assert.deepEqual([effectDrawn(), effectTrails()], [false, false]);
+    });
+
+    // Measured in the game: an effect whose proxy is hidden stops emitting and its particles in
+    // flight finish - whichever of the model's own switches hid it. A change of the damage level
+    // and a clip took an effect off the screen in one frame.
+    it("has an effect its damage level hides trail away", () => {
+        const { rows, effectDrawn, effectTrails, setEffectAtLevel } = rowsWith({
+            rules: "file",
+            effectOn: 2,
+        });
+        rows.treeItems();
+        assert.equal(effectDrawn(), true);
+
+        setEffectAtLevel(false);
+        rows.resolveRows();
+
+        assert.deepEqual([effectDrawn(), effectTrails()], [false, true]);
     });
 
     // The unit stands in its idle, so the idle decides the effect as it decides the meshes. Nothing

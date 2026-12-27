@@ -16,6 +16,7 @@ import {
     type Resolution,
     type OverrideChange,
     resolveRow,
+    isModelSwitch,
     type RowFacts,
     castsShadow,
     fileState,
@@ -814,13 +815,16 @@ export class ModelRows {
             }
 
             if (target.particleId !== undefined) {
-                // Switched off by the unit's own rules - an ability ending - and not by the reader, a
-                // master or a level: the effect trails away.
+                // Switched off by one of the model's own switches - an ability ending, a clip's
+                // track, a change of the damage level - and not by the reader or a master: the effect
+                // trails away.
+                const decidedBy = resolutions.get(rowId)?.decidedBy;
                 this.context.particles.setParticleSystemDrawn(
                     target.particleId,
                     visible,
                     !this.byReader &&
-                        resolutions.get(rowId)?.decidedBy === "rules",
+                        decidedBy !== undefined &&
+                        isModelSwitch(decidedBy),
                 );
             }
         }

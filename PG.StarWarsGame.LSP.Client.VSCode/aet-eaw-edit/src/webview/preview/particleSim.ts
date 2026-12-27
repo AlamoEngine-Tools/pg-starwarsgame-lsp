@@ -310,14 +310,27 @@ function lerp(a: number, b: number, t: number): number {
 /**
  * Decides how many particles to emit in one step.
  *
- * Carries the remainder rather than rounding: at 40 particles a second and a 16ms frame it owes 0.64
- * of a particle, and rounding that to zero every frame emits nothing at all.
+ * Measured in the game: an emission belongs to a MOMENT, not to a frame. A continuous emitter emits
+ * one particle the moment its delay has passed and one more for every interval of its rate after
+ * that; a step emits the moments that have come up since the last one, and each new particle is
+ * stepped on by how long before the end of the step its moment fell. So the count over a second
+ * is the rate whatever the frame time is - at 40 a second and a 16ms frame no moment is rounded
+ * away - and where a particle is never depends on the frame it was emitted in.
+ *
+ * The clock used to add up rate times step and emit the whole part, which put the first particle
+ * one interval after the start: a second late for a one-a-second engine glow.
  */
 export class SpawnClock {
-    private owed = 0;
     private elapsed = 0;
     private burstsFired = 0;
     private nextBurst: number;
+    /** How many of a continuous emitter's moments have come up so far. */
+    private moments = 0;
+    /**
+     * How long before the end of the step just taken each of its particles' moments fell, one
+     * entry a particle, in seconds. What {@link advance} returns is its length.
+     */
+    readonly lags: number[] = [];
 
     constructor(private readonly emitter: AlamoEmitter) {
         this.nextBurst = emitter.properties.initialDelay;
@@ -336,36 +349,65 @@ export class SpawnClock {
     /** How many particles this step wants, and whether the emitter has finished for good. */
     advance(dt: number): number {
         this.elapsed += dt;
+        this.lags.length = 0;
 
-        if (this.elapsed < this.emitter.properties.initialDelay) {
+        const properties = this.emitter.properties;
+        // The time since the delay passed, which is what every moment is counted from.
+        const since = this.elapsed - properties.initialDelay;
+        if (since < 0) {
             return 0;
         }
 
-        if (this.emitter.properties.useBursts) {
-            let count = 0;
-            const limit = this.emitter.properties.burstCount;
+        if (properties.useBursts) {
+            const limit = properties.burstCount;
 
             while (
                 this.elapsed >= this.nextBurst &&
                 (limit === 0 || this.burstsFired < limit)
             ) {
-                count += this.emitter.properties.particlesPerBurst;
+                for (let i = 0; i < properties.particlesPerBurst; i++) {
+                    this.lags.push(this.elapsed - this.nextBurst);
+                }
                 this.burstsFired++;
-                this.nextBurst += Math.max(
-                    this.emitter.properties.burstDelay,
-                    1e-4,
-                );
+                this.nextBurst += Math.max(properties.burstDelay, 1e-4);
             }
 
-            return count;
+            return this.lags.length;
         }
 
-        this.owed += this.emitter.properties.particlesPerSecond * dt;
-        const whole = Math.floor(this.owed);
-        this.owed -= whole;
-        return whole;
+        if (!(properties.particlesPerSecond > 0)) {
+            return 0;
+        }
+
+        // Measured: the first emission is the one particle of the first moment, however much time
+        // the step covers. The moments it passed over are made up for in the next step, each
+        // stepped on to where it would be by then.
+        if (this.moments === 0) {
+            this.moments = 1;
+            this.lags.push(since);
+            return 1;
+        }
+
+        // By count rather than by adding the interval up, so that no moment is lost to rounding.
+        // The game compares in floats and leaves a moment that falls exactly on the end of a step
+        // to the next one; stepped on as it is, the particle is in the same place either way.
+        const interval = 1 / properties.particlesPerSecond;
+        while (this.moments * interval <= since + MOMENT_SLACK) {
+            const lag = Math.max(0, since - this.moments * interval);
+            this.moments++;
+
+            // Measured: a moment that lies further back than a particle lives emits nothing.
+            if (lag < properties.lifetime) {
+                this.lags.push(lag);
+            }
+        }
+
+        return this.lags.length;
     }
 }
+
+/** What a moment may lie past the end of a step and still count as in it: rounding, no more. */
+const MOMENT_SLACK = 1e-9;
 
 /** The largest x a volume can yield: the one component a lifetime volume is read for. */
 function largestX(volume: AlamoSpawnVolume): number {

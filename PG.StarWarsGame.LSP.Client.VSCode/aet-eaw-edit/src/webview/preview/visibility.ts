@@ -492,3 +492,20 @@ export function becauseText(because: string): string {
             return l10n.t("As the model draws it");
     }
 }
+
+/**
+ * Whether a link is one of the model's own switches - its state, its bone's animation, its two
+ * levels - rather than the reader, a master or the kind of geometry the part is.
+ *
+ * What an effect's leaving the screen depends on. Measured in the game: an effect whose proxy is
+ * hidden, by whichever of those switches, stops emitting and its particles in flight finish. What
+ * the preview's own controls hide goes at once.
+ */
+export function isModelSwitch(link: VisibilityLink): boolean {
+    return (
+        link !== "master" &&
+        link !== "ancestor" &&
+        link !== "you" &&
+        link !== "archetype"
+    );
+}

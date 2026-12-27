@@ -866,9 +866,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
   stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
   arrived before its hull was also measured as that turret alone, which sized its fire arcs
-- **Ability effect cut off as the ability ends** - an effect the unit's own rules switch off, such as an
-  interdictor's gravity well, vanished in one frame. It stops spawning and stays drawn until its particles
-  have finished
+- **Effect cut off as it is switched off** - an effect that an ability's end, a change of the damage level or
+  an animation hides vanished in one frame. It stops emitting and stays drawn until its particles have
+  finished
 - **Effect drawn only the first time it is shown** - an effect of finite bursts, such as a damage fire, drew
   nothing when its row or its group was switched on a second time. An effect shown again plays from its
   start. A group's switch also left each of its rows set by hand, and writes only what differs from the model
@@ -877,6 +877,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Particle effects drawn in the wrong order** - every emitter of a scene was ordered by its place inside its
   own effect, so the smoke of a near fire was drawn before the flames of a far one. An effect is drawn whole,
   the farthest first, and the particles of a smoke-type emitter are drawn the farthest first as well
+- **First particle of an effect one interval late** - a continuous emitter waited one interval of its rate
+  before its first particle, a whole second for a one-a-second engine glow. It emits the moment it starts, and
+  a new particle stands where the time since its moment puts it, whatever the frame rate
 
 ### Diagnostic IDs
 

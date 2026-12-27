@@ -1192,12 +1192,15 @@ class EmitterRenderer {
         const energy = frame.energy;
         const everyVertex =
             mode === "EveryVertex" && this.emissionMesh !== null;
+        // The clock says how long before the end of this step each attempt's moment fell.
+        const lags = this.clock.lags;
         const attempts =
             dependent || !this.on
                 ? 0
                 : this.clock.advance(dt) *
                   emissionMultiplier(mode, this.emissionMesh);
         const wanted = everyVertex ? Math.round(attempts * energy) : attempts;
+        const moments = attempts === 0 ? 0 : lags.length;
 
         for (let i = 0; i < wanted; i++) {
             // Measured: each spawn attempt fires only with the energy as its odds. The roll is
@@ -1235,6 +1238,39 @@ class EmitterRenderer {
             }
 
             this.place(particle, frame);
+
+            // Measured in the game: a new particle is stepped on by how long ago its moment was, so
+            // where it is does not depend on the frame it was emitted in. The emitter is taken
+            // where this frame has it: the game takes it where it was at that moment, between the
+            // last frame and this one.
+            //
+            // One that has lived its whole life by now is never seen, and has died where it was
+            // born - which is what a death child is spawned from. That such a death counts is the
+            // preview's reading: what the game does with it was not measured.
+            const lag =
+                moments === 0
+                    ? 0
+                    : lags[
+                          Math.min(
+                              moments - 1,
+                              Math.floor((i * moments) / wanted),
+                          )
+                      ];
+            if (
+                lag > 0 &&
+                !stepParticle(
+                    particle,
+                    this.emitter,
+                    lag,
+                    frame.groundY,
+                    acceleration,
+                    frame.wind,
+                )
+            ) {
+                deaths.push(particle.position);
+                continue;
+            }
+
             this.particles.push(particle);
         }
 

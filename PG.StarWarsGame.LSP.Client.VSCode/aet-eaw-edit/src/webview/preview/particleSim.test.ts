@@ -243,6 +243,98 @@ describe("seededRandom", () => {
 // ── spawn scheduling ─────────────────────────────────────────────────────────
 
 describe("SpawnClock", () => {
+    /** The lags of the step just taken, rounded so that a sum of binary fractions reads as written. */
+    const lagsOf = (clock: SpawnClock): number[] =>
+        clock.lags.map((lag) => Math.round(lag * 1e9) / 1e9);
+
+    /**
+     * Measured in the game: a continuous emitter emits one particle the moment its delay has
+     * passed, and one more for every interval of its rate after that. The clock used to add up
+     * rate times step and emit the whole part, so the first particle came one interval late: a
+     * second late for a one-a-second engine glow, every time it started.
+     */
+    it("emits a continuous emitter's first particle the moment it starts", () => {
+        const clock = new SpawnClock(
+            emitter({ properties: properties({ particlesPerSecond: 1 }) }),
+        );
+
+        assert.equal(clock.advance(0.01), 1);
+        assert.equal(clock.advance(0.5), 0);
+        assert.equal(clock.advance(0.5), 1);
+    });
+
+    // Each emission belongs to a moment, and a step is told how long before its end that was: the
+    // game steps the new particle on by that much, so where it is never depends on the frame rate.
+    it("says how long before the end of the step each particle's moment fell", () => {
+        const clock = new SpawnClock(
+            emitter({ properties: properties({ particlesPerSecond: 10 }) }),
+        );
+
+        assert.equal(clock.advance(0.05), 1);
+        assert.deepEqual(lagsOf(clock), [0.05]);
+        assert.equal(clock.advance(0.1), 1);
+        assert.deepEqual(lagsOf(clock), [0.05]);
+        assert.equal(clock.advance(0.25), 3);
+        assert.deepEqual(lagsOf(clock), [0.2, 0.1, 0]);
+    });
+
+    // Measured: the first emission is one particle, whatever the step covers; the moments it
+    // skipped are made up for in the next step.
+    it("emits the first moment alone, and makes up for the rest of that step in the next", () => {
+        const clock = new SpawnClock(
+            emitter({ properties: properties({ particlesPerSecond: 100 }) }),
+        );
+
+        assert.equal(clock.advance(0.05), 1);
+        assert.equal(clock.advance(0.05), 10);
+    });
+
+    // Measured: a moment that lies further back than a particle lives emits nothing.
+    it("leaves out a moment that lies further back than a particle lives", () => {
+        const clock = new SpawnClock(
+            emitter({
+                properties: properties({
+                    particlesPerSecond: 10,
+                    lifetime: 0.15,
+                }),
+            }),
+        );
+        clock.advance(0.01);
+
+        assert.equal(clock.advance(0.5), 2);
+        assert.deepEqual(lagsOf(clock), [0.11, 0.01]);
+    });
+
+    it("starts a delayed emitter's moments at the end of its delay", () => {
+        const clock = new SpawnClock(
+            emitter({
+                properties: properties({
+                    particlesPerSecond: 10,
+                    initialDelay: 0.5,
+                }),
+            }),
+        );
+
+        assert.equal(clock.advance(0.4), 0);
+        assert.equal(clock.advance(0.2), 1);
+        assert.deepEqual(lagsOf(clock), [0.1]);
+    });
+
+    it("says how long ago each particle of a burst fell", () => {
+        const clock = new SpawnClock(
+            emitter({
+                properties: properties({
+                    useBursts: true,
+                    particlesPerBurst: 2,
+                    burstDelay: 1,
+                }),
+            }),
+        );
+
+        assert.equal(clock.advance(0.25), 2);
+        assert.deepEqual(lagsOf(clock), [0.25, 0.25]);
+    });
+
     /**
      * At 40 a second and a 16ms frame an emitter owes 0.64 of a particle. Rounding that away every
      * frame emits nothing at all, which is the bug this carries a remainder to avoid.

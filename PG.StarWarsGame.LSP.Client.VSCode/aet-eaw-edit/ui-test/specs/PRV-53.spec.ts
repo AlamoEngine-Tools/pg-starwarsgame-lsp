@@ -196,13 +196,12 @@ describe("PRV-53", () => {
 
             // The clip moved both, and fast: about 2.0 units per display frame at the end.
             //
-            // Not every frame has particles to measure. The clip hides each effect's proxy for a few of
-            // its frames, and an effect found shown again starts over with nothing in the air, as the
-            // game resets it: Orange, at two a second, has its first particle half a second after that.
-            // Measured 2026-12-27 at 120 display frames a second: 177 of Orange's samples moved, 234 of
-            // the Lambda Engines'.
+            // The clip hides each effect's proxy for a few of its frames. The effect trails on through
+            // them, and found shown again it starts over with nothing in the air, as the game resets
+            // it - its first particle out in that very frame, so every frame has some to measure.
+            // Measured 2026-12-27 at 120 display frames a second: 236 samples of each moved.
             for (const r of [orange!, engines!]) {
-                expect(r.moving).toBeGreaterThan(150);
+                expect(r.moving).toBeGreaterThan(200);
                 expect(r.maxSpeed).toBeGreaterThan(1.5);
                 // The youngest particle is never further out than the emitter puts it (measured 5.04 at most).
                 expect(r.newest[1]).toBeLessThan(5.5);
