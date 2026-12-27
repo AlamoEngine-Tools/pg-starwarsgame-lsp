@@ -116,7 +116,10 @@ function decodeDds(data: string): { texture: THREE.Texture; summary: string } {
         ? new THREE.CompressedTexture(parsed.mipmaps as THREE.CompressedTextureMipmap[], parsed.width, parsed.height, parsed.format as THREE.CompressedPixelFormat)
         : new THREE.DataTexture((parsed.mipmaps[0] as { data: Uint8Array }).data, parsed.width, parsed.height);
     texture.needsUpdate = true;
-    return {texture, summary: `${parsed.width}x${parsed.height} format=${parsed.format} compressed=${compressed}`};
+    const levels = (parsed.mipmaps as { width: number; height: number; data: Uint8Array }[])
+        .map((level) => `${level.width}x${level.height}:${level.data.length}`)
+        .join(" ");
+    return {texture, summary: `${parsed.width}x${parsed.height} format=${parsed.format} compressed=${compressed} minFilter=${texture.minFilter} magFilter=${texture.magFilter} levels=${levels}`};
 }
 
 function describeMesh(inner: Inner, label: string): void {
@@ -129,6 +132,33 @@ function describeMesh(inner: Inner, label: string): void {
     const geometry = mesh.geometry as THREE.BufferGeometry & { instanceCount?: number };
     const material = mesh.material as THREE.ShaderMaterial;
     log(`${label}: material=${material.constructor.name} particles=${entry!.instance.emitterParticles(0).length} instanceCount=${geometry.instanceCount ?? "n/a"} drawRange=${geometry.drawRange.count} depthTest=${material.depthTest} blending=${material.blending}`);
+}
+
+/**
+ * What each emitter's first sprites are drawn with, read off the stream the shader reads: where, how
+ * big, turned how far, which frame of the sheet and how far the tail corner is pulled.
+ */
+function describeSprites(inner: Inner, label: string): void {
+    const entry = inner.particles.particleSystems.get("probe");
+    const count = entry?.instance.emitters.length ?? 0;
+    for (let index = 0; index < count; index++) {
+        const mesh = entry!.instance.emitterMesh(index);
+        const geometry = mesh?.geometry as (THREE.BufferGeometry & { instanceCount?: number }) | undefined;
+        const names = ["iOffset", "iColor", "iAlpha", "iSize", "iRotation", "iFrame", "iStretch"];
+        const drawn = Math.min(geometry?.instanceCount ?? 0, 3);
+        const material = mesh?.material as THREE.ShaderMaterial | undefined;
+        log(`${label} emitter ${index}: drawn=${geometry?.instanceCount ?? "n/a"} columns=${String(material?.uniforms?.uColumns?.value)} worldOriented=${String(material?.uniforms?.uWorldOriented?.value)} depthTest=${String(material?.depthTest)} depthWrite=${String(material?.depthWrite)} renderOrder=${String(mesh?.renderOrder)} layers=${String(mesh?.layers.mask)} near=${inner.camera.near} far=${inner.camera.far}`);
+        for (let particle = 0; particle < drawn; particle++) {
+            const values = names.map((name) => {
+                const attribute = geometry!.getAttribute(name);
+                if (attribute === undefined) return `${name}=-`;
+                const parts = [];
+                for (let i = 0; i < attribute.itemSize; i++) parts.push(Number(attribute.getComponent(particle, i).toFixed(3)));
+                return `${name}=${parts.join(",")}`;
+            });
+            log(`  ${values.join(" ")}`);
+        }
+    }
 }
 
 async function main(): Promise<void> {
@@ -149,13 +179,17 @@ async function main(): Promise<void> {
     inner.controls.enableDamping = false;
 
     const fieldTag = document.getElementById("field");
+    // Where the camera stands from the first particle.
+    let stand: [number, number, number] = [25, 15, 70];
     if (fieldTag !== null) {
-        const {field, textures, wind, intensity} = JSON.parse(fieldTag.textContent!) as {
+        const {field, textures, wind, intensity, camera} = JSON.parse(fieldTag.textContent!) as {
             field: Parameters<PreviewViewport["particles"]["addParticleSystem"]>[1];
             textures: Record<string, { format: string; data: string }>;
             wind: { heading: number; speed: number } | null;
             intensity: number | null;
+            camera: [number, number, number] | null;
         };
+        stand = camera ?? stand;
         viewport.particles.addParticleSystem("probe", field, {origin: "gameplay"});
         if (wind !== null) {
             viewport.particles.setWind(wind.heading, wind.speed);
@@ -226,7 +260,7 @@ async function main(): Promise<void> {
     const first = entry.instance.emitterParticles(0)[0]?.position ?? {x: 0, y: 0, z: 0};
     const target = new THREE.Vector3(first.x, first.y, first.z);
     const pose = (): void => {
-        inner.camera.position.set(target.x + 25, target.y + 15, target.z + 70);
+        inner.camera.position.set(target.x + stand[0], target.y + stand[1], target.z + stand[2]);
         inner.camera.near = 1;
         inner.camera.far = 6000;
         inner.camera.updateProjectionMatrix();
@@ -238,6 +272,7 @@ async function main(): Promise<void> {
     inner.loop();
     pose();
     describeMesh(inner, "translated");
+    describeSprites(inner, "translated");
     log(`TRANSLATED: ${readback(inner)}`);
     viewport.materials.setTranslatedShaders(false);
     inner.loop();
