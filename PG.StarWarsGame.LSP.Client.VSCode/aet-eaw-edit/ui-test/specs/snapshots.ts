@@ -29,3 +29,10 @@ export function keep(part: string, seen: Record<string, number>): void {
 export function kept_(part: string): Record<string, number> {
     return JSON.parse(fs.readFileSync(kept, "utf8"))[part];
 }
+
+/** The snapshot files written between two readings: those the first did not have, and those whose time differs. */
+export function writtenSince(before: Record<string, number>, now: Record<string, number>): string[] {
+    return Object.keys(now)
+        .filter((file) => before[file] !== now[file])
+        .sort();
+}
