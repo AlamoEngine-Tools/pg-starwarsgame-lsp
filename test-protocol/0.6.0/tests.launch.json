@@ -1005,6 +1005,9 @@
   "PRV-128": {
     "open": "{repo}\\foc"
   },
+  "PRV-129": {
+    "open": "{repo}\\eaw"
+  },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
   },

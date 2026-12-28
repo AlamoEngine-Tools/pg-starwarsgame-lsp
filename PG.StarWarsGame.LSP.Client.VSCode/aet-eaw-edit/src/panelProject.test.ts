@@ -40,4 +40,17 @@ describe("projectTitle", () => {
     it("stays the panel's own title when no project is named", () => {
         assert.equal(projectTitle("Encyclopedia", "", 2), "Encyclopedia");
     });
+
+    // The Mod Browser shows a whole project, so its tab says which one - with one project too.
+    it("names the project whatever the count for a panel that always names it", () => {
+        assert.equal(
+            projectTitle("Mod Browser", "Rev", 1, true),
+            "Mod Browser - Rev",
+        );
+        assert.equal(
+            projectTitle("Mod Browser", "Rev", 3, true),
+            "Mod Browser - Rev",
+        );
+        assert.equal(projectTitle("Mod Browser", "", 1, true), "Mod Browser");
+    });
 });

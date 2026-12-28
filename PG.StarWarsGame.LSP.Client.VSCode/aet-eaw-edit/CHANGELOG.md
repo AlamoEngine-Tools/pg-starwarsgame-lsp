@@ -903,6 +903,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Text selected in trees and tables** - a drag or a shift-click over a tree's rows or a table's cells
   selected their characters, as on a page of text. A row or a cell is selected as one, and a drag over the
   model tree selects the rows it passes
+- **Mod Browser tab not naming its mod** - the tab read `Mod Browser` until a second project ran in the
+  window, so nothing on it said which mod it shows. It names its project always, as in
+  `Mod Browser - Empire at War - Vanilla`
 
 ### Diagnostic IDs
 

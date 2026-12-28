@@ -124,7 +124,7 @@ describe("PRV-20", () => {
 
         await openOutline("Game Data");
         await browser.waitUntil(async () => (await browserTabs()).length === 1, { timeout: 30_000 });
-        expect(await browserTabs()).toEqual(["Mod Browser"]);
+        expect(await browserTabs()).toEqual(["Mod Browser - Empire at War - Vanilla"]);
 
         await inNewestWebview(async () => {
             await tableReady();
@@ -279,7 +279,7 @@ describe("PRV-20", () => {
         for (const outline of ["Assets", "Scripts", "Schema"] as const) {
             await openOutline(outline);
             await browser.pause(1_000);
-            expect(await browserTabs()).toEqual(["Mod Browser"]);
+            expect(await browserTabs()).toEqual(["Mod Browser - Empire at War - Vanilla"]);
         }
     });
 

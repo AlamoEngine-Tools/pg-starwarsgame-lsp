@@ -19,14 +19,14 @@ describe("PRJ-15", () => {
     it("keeps the tab's project when a second project starts", async () => {
         await openTextPage("MasterTextFile.csv", undefined, "Alpha");
         await browser.waitUntil(async () => (await locTab()) !== undefined, { timeout: 60_000 });
-        expect(await locTab()).not.toMatch(/ - Alpha$/);
+        // The browser's tab names its project with one project too, and the same one once a second runs.
+        expect(await locTab()).toMatch(/ - Alpha$/);
 
         fs.renameSync(`${root}\\beta\\beta.pgproj.off`, `${root}\\beta\\beta.pgproj`);
         await projectsReady(2);
-        await browser.waitUntil(async () => /- Alpha$/.test((await locTab()) ?? ""), {
-            timeout: 60_000,
-            timeoutMsg: `The tab is titled '${await locTab()}', not with Alpha`,
-        });
+        await browser.pause(2_000);
+        expect(await locTab()).toMatch(/ - Alpha$/);
+        expect((await tabLabels()).filter((t) => t.startsWith("Mod Browser"))).toHaveLength(1);
     });
 
     it("saves to Alpha's file", async () => {

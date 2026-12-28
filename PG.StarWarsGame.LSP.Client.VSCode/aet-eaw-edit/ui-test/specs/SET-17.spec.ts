@@ -6,6 +6,7 @@ import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { foc, serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
+import { BROWSER_TAB } from "./modBrowser.js";
 import {
     columnChoices,
     columns,
@@ -30,7 +31,7 @@ describe("SET-17", () => {
         const written = fs.statSync(file).mtimeMs;
         await openTextPage("mastertextfile_english.dat");
         // The grid is the browser's page, not a tab of its own.
-        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), {
+        await browser.waitUntil(async () => (await tabLabels()).some((label) => BROWSER_TAB.test(label)), {
             timeout: 60_000,
         });
         expect((await tabLabels()).some((label) => label.startsWith("Loc:"))).toBe(false);

@@ -3,7 +3,13 @@
 import fs from "node:fs";
 import { browser } from "@wdio/globals";
 import { command } from "../protocol.js";
-import { openOutline, rail, railExpand, tabs } from "../specs/modBrowser.js";
+import {
+    BROWSER_TAB,
+    openOutline,
+    rail,
+    railExpand,
+    tabs,
+} from "../specs/modBrowser.js";
 import {
     eventCard,
     graphLoaded,
@@ -57,7 +63,7 @@ export async function openRebelGraph(): Promise<void> {
         for (const tab of vscode.window.tabGroups.all.flatMap(
             (g: any) => g.tabs,
         ))
-            if (tab.label === "Mod Browser")
+            if (/^Mod Browser(?: - .+)?$/.test(tab.label))
                 await vscode.window.tabGroups.close(tab);
     });
     await browser.pause(800);
@@ -196,7 +202,7 @@ const campaignView: Capture = {
         });
         try {
             await shot("story/campaign-view", checks, {
-                tabs: ["Mod Browser"],
+                tabs: [BROWSER_TAB],
                 sideBar: "Empire at War Edit: Mod Browser",
             });
         } finally {

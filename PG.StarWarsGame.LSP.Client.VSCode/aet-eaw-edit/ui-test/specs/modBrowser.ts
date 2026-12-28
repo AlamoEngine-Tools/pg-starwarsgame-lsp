@@ -2,6 +2,12 @@
 import { browser } from "@wdio/globals";
 import { clickViewItem } from "../protocol.js";
 
+/**
+ * The Mod Browser's tab: its title, then the project's name - with one project too, since the project is all the tab
+ * can name. A project without a name leaves the title alone.
+ */
+export const BROWSER_TAB = /^Mod Browser(?: - .+)?$/;
+
 /** Opens a project's browser on an outline, as a click in the Mod Browser view does - under the project's row when several run. */
 export async function openOutline(
     outline: "Game Data" | "Assets" | "Scripts" | "Schema" | "Localisation" | "Story",
