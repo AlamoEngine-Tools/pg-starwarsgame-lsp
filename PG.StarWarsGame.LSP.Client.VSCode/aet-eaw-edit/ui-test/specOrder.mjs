@@ -11,8 +11,8 @@
 // share fixture folders, and a test that leans on what another left there passed for as long as the
 // order was alphabetical. The run prints its seed, and the same seed gives the same order again.
 
-/** What reads the clipboard: the bug report helper, or the clipboard itself. */
-const READS = /\bcopyBugReport\s*\(|\.clipboard\.readText\s*\(/;
+/** What reads the clipboard: the protocol module's helpers for it, or the clipboard itself. */
+const READS = /\b(?:copyBugReport|clipboardText)\s*\(|\.clipboard\.readText\s*\(/;
 
 /**
  * A helper of the spec folder that a file imports. The shared modules above the folder are not
