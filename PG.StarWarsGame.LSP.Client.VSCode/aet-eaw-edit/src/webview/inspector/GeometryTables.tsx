@@ -13,15 +13,19 @@
 // nears its end. `geometryRows` holds what has arrived and decides when to ask.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
     type GeometryRows,
     geometryTabs,
     nearEnd,
     nextOffset,
+    rowCopy,
+    tableText,
 } from "../preview/geometryRows";
 import { type GeometryTable } from "../../protocol/modelPreview";
+import type { CopyTexts } from "../shared/dataTableModel";
+import { menuAction, RowMenuFrame } from "../shared/RowMenu";
 
 /**
  * Which table is being read.
@@ -86,16 +90,55 @@ export function GeometryTabs({
  * The scroller owns the fetching. A row count is not something the reader should have to drive, and
  * the previous/next pair that used to sit under this made them drive it forty times to read one
  * Star Destroyer sub-mesh.
+ *
+ * A value is copied by an entry of a row's menu, never by selecting the text a cell shows: the cell
+ * the menu was opened on, the row, or the whole table. What is written is each number as the file
+ * has it, where the cells round to be read.
  */
 export function GeometryRowsTable({
     rows,
+    failed = false,
     onMore,
+    onCopy,
 }: {
     rows: GeometryRows;
+    /** A page could not be read, so a copy waiting for the rest of the table gives up. */
+    failed?: boolean;
     /** Asked for the next offset. Called only while there is more to come. */
     onMore: (table: GeometryTable, offset: number) => void;
+    /** Text for the clipboard. */
+    onCopy: (text: string) => void;
 }): React.JSX.Element {
     const box = useRef<HTMLDivElement>(null);
+    const [menu, setMenu] = useState<{
+        x: number;
+        y: number;
+        copy: CopyTexts;
+    } | null>(null);
+    /** The table whose copy waits for the rows that are not in hand yet, or null. */
+    const [copying, setCopying] = useState<GeometryTable | null>(null);
+
+    // A copy of the whole table needs every row, and the rows arrive in pages. The rest is asked
+    // for a page at a time, as the scroller asks, and the table is written once the last has
+    // landed. Another table opened meanwhile, or a page that fails, ends the wait.
+    useEffect(() => {
+        if (copying === null) {
+            return;
+        }
+        if (copying !== rows.table || failed) {
+            setCopying(null);
+            return;
+        }
+
+        const offset = nextOffset(rows);
+        if (offset === null) {
+            setCopying(null);
+            onCopy(tableText(rows));
+            return;
+        }
+
+        onMore(rows.table, offset);
+    }, [copying, rows, failed, onMore, onCopy]);
 
     // Asked for at most once per arrival: `rows` changes when a page lands, so the effect runs
     // again with the new length and decides afresh. Without the effect a table shorter than its own
@@ -143,7 +186,28 @@ export function GeometryRowsTable({
                     </thead>
                     <tbody>
                         {rows.rows.map((row, at) => (
-                            <tr key={at}>
+                            <tr
+                                key={at}
+                                onContextMenu={(e) => {
+                                    const cell = (e.target as Element).closest(
+                                        "td",
+                                    );
+                                    const copy = rowCopy(
+                                        rows,
+                                        at,
+                                        cell?.cellIndex,
+                                    );
+
+                                    if (copy !== null) {
+                                        e.preventDefault();
+                                        setMenu({
+                                            x: e.clientX,
+                                            y: e.clientY,
+                                            copy,
+                                        });
+                                    }
+                                }}
+                            >
                                 {row.map((cell, col) => (
                                     <td key={col}>{cell}</td>
                                 ))}
@@ -153,6 +217,49 @@ export function GeometryRowsTable({
                 </table>
             </div>
 
+            {menu !== null && (
+                <RowMenuFrame
+                    x={menu.x}
+                    y={menu.y}
+                    anchorKey=""
+                    onClose={() => setMenu(null)}
+                    focusFirst
+                >
+                    {menu.copy.cell !== null && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={menuAction(
+                                () => onCopy(menu.copy.cell?.text ?? ""),
+                                () => setMenu(null),
+                            )}
+                        >
+                            {l10n.t("Copy {0}", menu.copy.cell.label)}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={menuAction(
+                            () => onCopy(menu.copy.row),
+                            () => setMenu(null),
+                        )}
+                    >
+                        {l10n.t("Copy row")}
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={menuAction(
+                            () => setCopying(rows.table),
+                            () => setMenu(null),
+                        )}
+                    >
+                        {l10n.t("Copy table")}
+                    </button>
+                </RowMenuFrame>
+            )}
+
             {/* What is in hand out of what there is. The rows arrive in pages either way, and a
                 reader several thousand rows down a table wants to know whether the end they are
                 looking at is the table's end or merely today's.
@@ -161,11 +268,17 @@ export function GeometryRowsTable({
                 EXISTED rather than whenever one was in flight, which is a different thing and was
                 wrong every time the reader stopped scrolling. */}
             <div className="geometry-foot">
-                {l10n.t(
-                    "{0} of {1}",
-                    rows.rows.length.toLocaleString(),
-                    rows.total.toLocaleString(),
-                )}
+                {copying === null
+                    ? l10n.t(
+                          "{0} of {1}",
+                          rows.rows.length.toLocaleString(),
+                          rows.total.toLocaleString(),
+                      )
+                    : l10n.t(
+                          "Loading the table for the copy - {0} of {1}",
+                          rows.rows.length.toLocaleString(),
+                          rows.total.toLocaleString(),
+                      )}
             </div>
         </div>
     );

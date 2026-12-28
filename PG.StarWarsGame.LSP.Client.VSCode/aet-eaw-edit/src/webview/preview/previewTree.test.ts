@@ -12,6 +12,7 @@ import {
     effectPlacement,
     filterTree,
     meshPlacement,
+    namesToCopy,
     selectionAfterClick,
     selectionAfterDrag,
     toggleSelected,
@@ -783,5 +784,40 @@ describe("filterTree with a pattern mode", () => {
         assert.deepEqual(found("p_sm?ke", "text"), []);
         assert.deepEqual(found("p_sm?ke"), []);
         assert.deepEqual(found("p_smoke"), ["p_smoke"]);
+    });
+});
+/**
+ * A value is copied by an entry of the row's menu, never by selecting the text the row shows. A
+ * tree row's menu copies its name, and for a row that is one of several selected the names of
+ * them all.
+ */
+describe("namesToCopy", () => {
+    const rows = visibleTreeRows(buildTree(ITEMS), new Set());
+    const ids = rows.map((row) => row.node.id);
+    const names = rows.map((row) => row.node.name);
+
+    it("copies the row's own name", () => {
+        assert.deepEqual(namesToCopy(rows, new Set(), ids[1]), {
+            name: names[1],
+            selection: null,
+        });
+    });
+
+    it("offers the names of the selection, a line each in the order drawn, for a row that is part of it", () => {
+        assert.equal(
+            namesToCopy(rows, new Set([ids[3], ids[1]]), ids[1]).selection,
+            `${names[1]}\n${names[3]}`,
+        );
+    });
+
+    it("offers the row alone where it is not part of the selection, or is all of it", () => {
+        assert.equal(
+            namesToCopy(rows, new Set([ids[2], ids[3]]), ids[1]).selection,
+            null,
+        );
+        assert.equal(
+            namesToCopy(rows, new Set([ids[1]]), ids[1]).selection,
+            null,
+        );
     });
 });

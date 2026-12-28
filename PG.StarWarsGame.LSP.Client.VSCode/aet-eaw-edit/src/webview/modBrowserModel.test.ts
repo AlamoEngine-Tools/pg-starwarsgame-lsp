@@ -87,6 +87,7 @@ import {
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
+    withCopies,
 } from "./modBrowserModel";
 import type { PreviewTile } from "../protocol/modBrowser";
 import type { IconName } from "./shared/Icon";
@@ -828,6 +829,49 @@ describe("menuChoices", () => {
             ),
             [["copyName"]],
         );
+    });
+});
+
+/**
+ * A value is copied by an entry of the row's menu, never by selecting the text a cell shows. In a
+ * list the menu's last group copies the cell it was opened on, the name, and the row.
+ */
+describe("withCopies", () => {
+    const menu = () =>
+        menuChoices(
+            actionChoices(true, [{ action: "previewModel", reason: null }]),
+        );
+    const copies = (groups: ReturnType<typeof menu>) =>
+        groups.at(-1)?.map((c) => [c.action, c.label]);
+
+    it("puts the cell's entry before the name's and the row's after it", () => {
+        const groups = withCopies(menu(), {
+            cell: { label: "Affiliation", text: "Rebel" },
+            row: "A_Wing_Squadron\tRebel",
+        });
+
+        assert.deepEqual(copies(groups), [
+            ["copyCell", "Copy Affiliation"],
+            ["copyName", "Copy name"],
+            ["copyRow", "Copy row"],
+        ]);
+        assert.equal(groups.length, menu().length);
+    });
+
+    it("has no entry for a cell where the menu was opened on none", () => {
+        const groups = withCopies(menu(), {
+            cell: null,
+            row: "A_Wing_Squadron",
+        });
+
+        assert.deepEqual(copies(groups), [
+            ["copyName", "Copy name"],
+            ["copyRow", "Copy row"],
+        ]);
+    });
+
+    it("leaves the menu of the tree as it is: there is no row of cells there", () => {
+        assert.deepEqual(withCopies(menu(), undefined), menu());
     });
 });
 

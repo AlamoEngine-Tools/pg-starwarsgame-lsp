@@ -159,6 +159,11 @@ export function formatParameter(name: string, value: unknown): InspectorRow {
 export interface GeometryTableView {
     columns: string[];
     rows: string[][];
+    /**
+     * What copying each cell writes, row for row and column for column. A number is written as the
+     * file has it; the rows round it to be read.
+     */
+    copy: string[][];
     /** Why the table is empty, when empty is a fact about the file rather than a failure. */
     note?: string;
 }
@@ -199,29 +204,47 @@ export function geometryTable(page: SubMeshGeometryPage): GeometryTableView {
                 row.boneIndices.join(", "),
                 vector(row.boneWeights),
             ]),
+            copy: page.vertices.map((row) => [
+                String(row.index),
+                stored(row.position),
+                stored(row.normal),
+                stored(row.texCoord0),
+                stored(row.texCoord1),
+                stored(row.tangent),
+                stored(row.binormal),
+                stored(row.color),
+                row.boneIndices.join(", "),
+                stored(row.boneWeights),
+            ]),
         };
     }
 
     if (page.table === "faces") {
+        const rows = page.faces.map((row) => [
+            String(row.index),
+            String(row.v0),
+            String(row.v1),
+            String(row.v2),
+        ]);
+
         return {
             columns: ["#", "V0", "V1", "V2"],
-            rows: page.faces.map((row) => [
-                String(row.index),
-                String(row.v0),
-                String(row.v1),
-                String(row.v2),
-            ]),
+            rows,
+            copy: rows,
         };
     }
 
     if (page.table === "boneMapping") {
+        const rows = page.boneMapping.map((row) => [
+            String(row.slot),
+            String(row.boneIndex),
+            row.name,
+        ]);
+
         return {
             columns: [l10n.t("Slot"), l10n.t("Bone"), l10n.t("Name")],
-            rows: page.boneMapping.map((row) => [
-                String(row.slot),
-                String(row.boneIndex),
-                row.name,
-            ]),
+            rows,
+            copy: rows,
 
             // A static sub-mesh has no skin table at all, and that is the common case - the Star
             // Destroyer's own hull is one. Saying so beats an empty grid, which reads as a request
@@ -237,7 +260,7 @@ export function geometryTable(page: SubMeshGeometryPage): GeometryTableView {
 
     // A table this build does not know about, from a newer server. Nothing to draw, and nothing to
     // throw over either.
-    return { columns: [], rows: [] };
+    return { columns: [], rows: [], copy: [] };
 }
 
 /**
@@ -586,6 +609,11 @@ function count(value: number): string {
 
 function vector(parts: readonly number[]): string {
     return parts.map(number_).join(", ");
+}
+
+/** The components as the file has them, for a copy: no rounding, the same comma between two. */
+function stored(parts: readonly number[]): string {
+    return parts.map(String).join(", ");
 }
 
 /** Four rows of four, one per line, so the translation reads as the last row the author authored. */

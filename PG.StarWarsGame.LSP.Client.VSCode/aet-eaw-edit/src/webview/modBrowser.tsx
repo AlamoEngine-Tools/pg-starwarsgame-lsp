@@ -56,10 +56,12 @@ import {
     rowValueLabel,
     valueColumnLabel,
     pageDefinitionLabel,
+    withCopies,
 } from "./modBrowserModel";
 import { LocalisationPage } from "./loc/LocalisationPage";
 import { closeTab, openPreview, pinTab, showTable } from "./shared/editorTabs";
 import { IconButton } from "./shared/Button";
+import type { CopyTexts } from "./shared/dataTableModel";
 import { Icon } from "./shared/Icon";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import {
@@ -115,13 +117,15 @@ const FILE_ACTIONS: ReadonlySet<string> = new Set([
     "convertFormat",
 ]);
 
-/** An open context menu: where, and on which entry. */
+/** An open context menu: where, on which entry, and what it can copy of a list's row. */
 interface Menu {
     x: number;
     y: number;
     node: EntryNode;
     /** The table row it was opened on, followed so the menu closes when it scrolls away; -1 in the rail. */
     anchor: number;
+    /** The cell the menu was opened on and the row, as text; none for a menu opened in the tree. */
+    copy?: CopyTexts;
 }
 
 // ── state ──────────────────────────────────────────────────────────────────
@@ -500,8 +504,19 @@ function App(): React.JSX.Element {
         y: number,
         node: EntryNode,
         anchor: number,
+        copy?: CopyTexts,
     ) => {
-        setMenu({ x, y, node, anchor });
+        // The name has its own entry: a menu opened on the name's cell offers it once.
+        setMenu({
+            x,
+            y,
+            node,
+            anchor,
+            copy:
+                copy?.cell?.text === node.row.name
+                    ? { ...copy, cell: null }
+                    : copy,
+        });
         void rail.fetchNode(node);
     };
 
@@ -837,8 +852,8 @@ function App(): React.JSX.Element {
                             onAct={(action, row) =>
                                 void act(action, entryOf(list, row))
                             }
-                            onMenu={(x, y, row, index) =>
-                                openMenu(x, y, entryOf(list, row), index)
+                            onMenu={(x, y, row, index, copy) =>
+                                openMenu(x, y, entryOf(list, row), index, copy)
                             }
                             onMore={() =>
                                 void lists.load(list, filter, sort, rows.length)
@@ -1009,14 +1024,31 @@ function App(): React.JSX.Element {
                         anchorKey={
                             menu.anchor === -1 ? undefined : menu.node.row.id
                         }
-                        choices={menuChoices(
-                            actionChoices(
-                                !!menu.node.row.page,
-                                rail.nodes[menu.node.key]?.actions,
-                                rail.nodes[menu.node.key]?.open,
+                        choices={withCopies(
+                            menuChoices(
+                                actionChoices(
+                                    !!menu.node.row.page,
+                                    rail.nodes[menu.node.key]?.actions,
+                                    rail.nodes[menu.node.key]?.open,
+                                ),
                             ),
+                            menu.copy,
                         )}
-                        onAct={(action) => void act(action, menu.node)}
+                        onAct={(action) => {
+                            if (action === "copyCell") {
+                                post({
+                                    type: "copy",
+                                    text: menu.copy?.cell?.text ?? "",
+                                });
+                            } else if (action === "copyRow") {
+                                post({
+                                    type: "copy",
+                                    text: menu.copy?.row ?? "",
+                                });
+                            } else {
+                                void act(action, menu.node);
+                            }
+                        }}
                         onClose={closeMenu}
                     />
                 )}

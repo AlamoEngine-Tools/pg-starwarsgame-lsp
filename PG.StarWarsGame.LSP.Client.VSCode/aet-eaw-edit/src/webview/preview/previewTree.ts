@@ -446,6 +446,27 @@ export function selectionAfterDrag(
 }
 
 /**
+ * What a row's menu copies: the row's name, and - for a row that is one of several selected - the
+ * names of the selection, a line each, in the order the rows are drawn. A value is copied by a
+ * menu entry, never by selecting the text a row shows.
+ */
+export function namesToCopy(
+    rows: readonly TreeRow[],
+    selected: ReadonlySet<string>,
+    clicked: string,
+): { name: string; selection: string | null } {
+    const chosen = rows.filter((row) => selected.has(row.node.id));
+
+    return {
+        name: rows.find((row) => row.node.id === clicked)?.node.name ?? "",
+        selection:
+            selected.has(clicked) && chosen.length > 1
+                ? chosen.map((row) => row.node.name).join("\n")
+                : null,
+    };
+}
+
+/**
  * The ids one visibility checkbox should apply to.
  *
  * Ticking a row inside a selection moves the WHOLE selection - that is the point of selecting - but

@@ -11,6 +11,8 @@ import {
     geometryTabs,
     nearEnd,
     nextOffset,
+    rowCopy,
+    tableText,
 } from "./geometryRows";
 import { type SubMeshGeometryPage } from "../../protocol/modelPreview";
 
@@ -57,6 +59,16 @@ describe("appendPage", () => {
 
         assert.equal(rows.rows.length, 1000);
         assert.equal(rows.rows[999][0], "999");
+    });
+
+    it("keeps what a copy writes in step with the rows", () => {
+        const rows = appendPage(
+            appendPage(null, faces(0, 500)),
+            faces(400, 200),
+        );
+
+        assert.equal(rows.copy.length, rows.rows.length);
+        assert.equal(rows.copy[599][0], "599");
     });
 
     it("does not duplicate a page that arrives twice", () => {
@@ -211,5 +223,34 @@ describe("GEOMETRY_PAGE", () => {
         // `PreviewSubMeshGeometry.MaxPage` is 500 and it is a cap, not a suggestion. Asking for
         // less only means more round trips for the same rows.
         assert.equal(GEOMETRY_PAGE, 500);
+    });
+});
+/**
+ * What a row's menu copies. A value is copied by a menu entry, never by selecting the text a cell
+ * shows.
+ */
+describe("rowCopy", () => {
+    const rows = appendPage(null, faces(0, 3));
+
+    it("copies the cell the menu was opened on, under its column's heading, and the row with a tab between two cells", () => {
+        assert.deepEqual(rowCopy(rows, 1, 2), {
+            cell: { label: "V1", text: "2" },
+            row: "1\t1\t2\t3",
+        });
+    });
+
+    it("has no cell where the menu was opened on none, and nothing for a row it does not have", () => {
+        assert.equal(rowCopy(rows, 1, undefined)?.cell, null);
+        assert.equal(rowCopy(rows, 1, 9)?.cell, null);
+        assert.equal(rowCopy(rows, 7, 0), null);
+    });
+});
+
+describe("tableText", () => {
+    it("writes the headings, then the rows, a line each, a tab between two cells", () => {
+        assert.equal(
+            tableText(appendPage(null, faces(0, 2))),
+            "#\tV0\tV1\tV2\n0\t0\t1\t2\n1\t1\t2\t3",
+        );
     });
 });

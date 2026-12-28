@@ -170,6 +170,10 @@ function ModelInspector(): React.JSX.Element {
 
     // `useCallback` because the scroller's effect depends on it: a fresh function every render
     // would re-run that effect every render, and it is the thing that asks for pages.
+    const copyText = useCallback(
+        (text: string): void => post({ type: "copy", text }),
+        [],
+    );
     const requestGeometry = useCallback(
         (table: GeometryTable, offset: number): void => {
             if (key === null) {
@@ -240,6 +244,7 @@ function ModelInspector(): React.JSX.Element {
                 geometry={geometry}
                 geometryError={geometryError}
                 onGeometry={requestGeometry}
+                onCopy={copyText}
                 onOpenTable={openTable}
             />
         </Shell>

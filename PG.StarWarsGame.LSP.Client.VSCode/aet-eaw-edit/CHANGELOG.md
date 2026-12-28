@@ -201,6 +201,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds, 5000 by
   default. Left empty, every list loads whole
   ([#378](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/378))
+- **Values copied from a row's menu** - the context menu of a row in a list of the Mod Browser copies the cell
+  it was opened on and the row. The geometry tables of the model inspector copy a cell, a row, or the whole
+  table, each number as the file has it, and a row of the model tree its name or the names of the selection
 - **Rename a campaign set** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list renames
   the set in every campaign of the project that names it, as one undo step. A dependency's campaigns keep
   their name ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),

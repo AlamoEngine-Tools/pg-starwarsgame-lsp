@@ -127,6 +127,10 @@ export class ModelInspectorPanel extends WebviewPanelHost<
                 );
                 return;
 
+            case "copy":
+                await vscode.env.clipboard.writeText(message.text);
+                return;
+
             default:
                 return;
         }

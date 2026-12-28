@@ -507,22 +507,32 @@ export async function pickQuickItem(label: string): Promise<void> {
     await browser.keys("Enter");
 }
 
-/** EaWEdit: Copy Bug Report Info at a tier, read back from the clipboard. */
-export async function copyBugReport(tier: "Basic info" | "Basic + extended stats" = "Basic info"): Promise<string> {
+/** Empties the clipboard, so what is read from it next is what the test copied. Run outside a webview. */
+export async function emptyClipboard(): Promise<void> {
     for (const name of ["clipboard-read", "clipboard-write"])
         await browser.setPermissions({ name: name as PermissionName }, "granted");
     await browser.executeWorkbench((vscode) => vscode.env.clipboard.writeText(""));
-    await command("aet-eaw-edit.copyBugReportInfo");
-    await pickQuickItem(tier);
+}
+
+/** The clipboard's text once it holds any. Run outside a webview, after {@link emptyClipboard}. */
+export async function clipboardText(what: string, timeout = 30_000): Promise<string> {
     let text = "";
     await browser.waitUntil(
         async () => {
             text = await browser.executeWorkbench((vscode) => vscode.env.clipboard.readText());
             return text.length > 0;
         },
-        { timeout: 30_000, timeoutMsg: "No bug report reached the clipboard" },
+        { timeout, timeoutMsg: `No ${what} reached the clipboard` },
     );
     return text;
+}
+
+/** EaWEdit: Copy Bug Report Info at a tier, read back from the clipboard. */
+export async function copyBugReport(tier: "Basic info" | "Basic + extended stats" = "Basic info"): Promise<string> {
+    await emptyClipboard();
+    await command("aet-eaw-edit.copyBugReportInfo");
+    await pickQuickItem(tier);
+    return clipboardText("bug report");
 }
 
 /** Runs a command without waiting for it: one that asks something waits on the test's answer. */

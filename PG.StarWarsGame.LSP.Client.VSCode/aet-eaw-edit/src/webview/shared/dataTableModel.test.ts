@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+    copyTexts,
     keyBelongsToField,
     unsizedWidth,
     virtualSpacers,
@@ -81,5 +82,67 @@ describe("a key pressed inside a row", () => {
         assert.equal(keyBelongsToField({ tagName: "TR" }), false);
         assert.equal(keyBelongsToField({ tagName: "BUTTON" }), false);
         assert.equal(keyBelongsToField(null), false);
+    });
+});
+
+/**
+ * What a row's menu copies. A value is copied by a menu entry, never by selecting the text a cell
+ * shows, so a column says what its cell is as text; a column that does not is in neither copy.
+ */
+describe("copyTexts", () => {
+    interface Row {
+        name: string;
+        kinds: string[];
+        factions: string[];
+    }
+    const columns = [
+        { key: "name", label: "Name", text: (r: Row) => r.name },
+        {
+            key: "kinds",
+            label: "Behaves like",
+            text: (r: Row) => r.kinds.join(", "),
+        },
+        {
+            key: "factions",
+            label: "Affiliation",
+            text: (r: Row) => r.factions.join(", "),
+        },
+        { key: "origin", label: "Origin" },
+    ];
+    const wing: Row = {
+        name: "A_Wing_Squadron",
+        kinds: ["SquadronUnit"],
+        factions: ["Rebel"],
+    };
+    const planet: Row = {
+        name: "Abregado_Rae",
+        kinds: ["Planet"],
+        factions: [],
+    };
+
+    it("copies the cell the menu was opened on, under its column's heading", () => {
+        assert.deepEqual(copyTexts(columns, wing, "factions").cell, {
+            label: "Affiliation",
+            text: "Rebel",
+        });
+    });
+
+    it("has no cell to copy for an empty cell, a column without a text and no column at all", () => {
+        assert.equal(copyTexts(columns, planet, "factions").cell, null);
+        assert.equal(copyTexts(columns, wing, "origin").cell, null);
+        assert.equal(copyTexts(columns, wing, undefined).cell, null);
+        assert.equal(copyTexts(columns, wing, "gone").cell, null);
+    });
+
+    it("copies the row as its cells in column order, a tab between two", () => {
+        assert.equal(
+            copyTexts(columns, wing, undefined).row,
+            "A_Wing_Squadron\tSquadronUnit\tRebel",
+        );
+        // An empty cell keeps its place, so the columns line up row for row.
+        assert.equal(
+            copyTexts(columns, planet, "name").row,
+            "Abregado_Rae\tPlanet\t",
+        );
     });
 });

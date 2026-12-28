@@ -34,6 +34,7 @@ import {
 } from "../modBrowserModel";
 import { ACTION_ICONS } from "../modBrowserPreview";
 import { Button, IconButton } from "../shared/Button";
+import type { CopyTexts } from "../shared/dataTableModel";
 import type { ColumnLayout } from "../shared/tableColumns";
 import type { SortState } from "../shared/tableSort";
 import { toggled } from "./railModel";
@@ -292,7 +293,14 @@ export function ListPage({
     onHover: (row: SymbolRow) => void;
     onSelect: (row: SymbolRow, via: SelectedVia) => void;
     onAct: (action: string, row: SymbolRow) => void;
-    onMenu: (x: number, y: number, row: SymbolRow, index: number) => void;
+    /** A row's menu, and what it can copy: the cell it was opened on, if any, and the row. */
+    onMenu: (
+        x: number,
+        y: number,
+        row: SymbolRow,
+        index: number,
+        copy: CopyTexts,
+    ) => void;
     onMore: () => void;
     /** Loads what is left of the list (#378). */
     onAll: () => void;
@@ -342,12 +350,14 @@ export function ListPage({
                         key: "name",
                         label: l10n.t("Name"),
                         cell: (r) => r.name,
+                        text: (r) => r.name,
                         share: 3,
                     },
                     {
                         key: "group",
                         label: groupLabel,
                         cell: (r) => r.group ?? "",
+                        text: (r) => r.group ?? "",
                         dim: true,
                         share: 2,
                     },
@@ -355,12 +365,14 @@ export function ListPage({
                         key: "value",
                         label: valueLabel,
                         cell: (r) => valueOf(r),
+                        text: (r) => valueOf(r),
                         share: 2,
                     },
                     {
                         key: "type",
                         label: l10n.t("Type"),
                         cell: (r) => rowTypeLabel(r),
+                        text: (r) => rowTypeLabel(r),
                         dim: true,
                         share: 2,
                     },
@@ -368,6 +380,7 @@ export function ListPage({
                         key: "kinds",
                         label: l10n.t("Behaves like"),
                         cell: (r) => r.kinds.join(", "),
+                        text: (r) => r.kinds.join(", "),
                         dim: true,
                         share: 2,
                     },
@@ -375,6 +388,7 @@ export function ListPage({
                         key: "factions",
                         label: l10n.t("Affiliation"),
                         cell: (r) => (r.factions ?? []).join(", "),
+                        text: (r) => (r.factions ?? []).join(", "),
                         dim: true,
                         share: 2,
                     },
@@ -382,6 +396,8 @@ export function ListPage({
                         key: "origin",
                         label: l10n.t("Origin"),
                         share: 3,
+                        text: (r) =>
+                            originLabel(r.origin, r.originName, layers),
                         cell: (r) => (
                             <>
                                 {originLabel(r.origin, r.originName, layers)}
@@ -425,12 +441,12 @@ export function ListPage({
             onOpen={(r) => onAct("open", r)}
             onMenu={onMenu}
             onRest={rest}
-            actions={(r, index) => (
+            actions={(r, index, copy) => (
                 <RowActions
                     row={r}
                     result={nodeOf(r)}
                     onAct={(action) => onAct(action, r)}
-                    onMore={(x, y) => onMenu(x, y, r, index)}
+                    onMore={(x, y) => onMenu(x, y, r, index, copy())}
                 />
             )}
             empty={loading ? l10n.t("Loading...") : l10n.t("Nothing matches")}

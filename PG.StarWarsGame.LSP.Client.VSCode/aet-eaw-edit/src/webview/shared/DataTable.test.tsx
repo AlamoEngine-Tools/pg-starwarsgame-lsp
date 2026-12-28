@@ -88,7 +88,24 @@ describe("DataTable", () => {
         );
         assert.equal(html.match(/<th[ >]/g)?.length, 2);
         assert.equal(html.match(/<tr data-row-index/g)?.length, 3);
-        assert.match(html, /<td class="dim">SpaceUnit<\/td>/);
+        assert.match(
+            html,
+            /<td class="dim" data-column="type">SpaceUnit<\/td>/,
+        );
+    });
+
+    // A row's menu copies the cell it was opened on, so a cell says which column it is of.
+    it("names each cell's column", () => {
+        const html = table();
+
+        assert.equal(
+            html.match(/<td data-column="name">/g)?.length,
+            ROWS.length,
+        );
+        assert.equal(
+            html.match(/<td class="dim" data-column="type">/g)?.length,
+            ROWS.length,
+        );
     });
 
     /**
@@ -122,13 +139,13 @@ describe("DataTable", () => {
 
         it("can be selected in the cells of a column whose definition says so", () => {
             assert.equal(
-                html.match(/<td class="chars">/g)?.length,
+                html.match(/<td class="chars" data-column="name">/g)?.length,
                 ROWS.length,
             );
         });
 
         it("cannot be selected where the definition says no, or says nothing", () => {
-            assert.equal(html.match(/chars/g)?.length, ROWS.length);
+            assert.equal(html.match(/class="[^"]*chars/g)?.length, ROWS.length);
             assert.equal(table().includes("chars"), false);
         });
 

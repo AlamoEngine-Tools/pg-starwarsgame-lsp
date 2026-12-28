@@ -10,6 +10,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 import {
+    type CopyTexts,
+    copyTexts,
     keyBelongsToField,
     unsizedWidth,
     virtualSpacers,
@@ -26,6 +28,11 @@ export interface DataColumn<R> {
     cell: (row: R) => ReactNode;
     /** A quieter column - what a row is, beside the name that says which. */
     dim?: boolean;
+    /**
+     * The cell's value as text: what the row's menu writes when it copies the cell, and the cell's
+     * part of a copied row. A column without it is in neither.
+     */
+    text?: (row: R) => string;
     /**
      * Whether a drag over this column's cells selects their characters, as on a page of text. Asked
      * as the table is drawn. No where a definition has none: a cell is a thing to select, and its
@@ -110,12 +117,24 @@ export interface DataTableProps<R> {
     onSelect?: (row: R, via: SelectedVia) => void;
     /** A double click or Enter. */
     onOpen?: (row: R) => void;
-    /** The context menu: a right click, the menu key or Shift+F10, at the given point. */
-    onMenu?: (x: number, y: number, row: R, index: number) => void;
+    /**
+     * The context menu: a right click, the menu key or Shift+F10, at the given point. `copy` is
+     * what the menu can copy: the cell it was opened on, where it was opened on one, and the row.
+     */
+    onMenu?: (
+        x: number,
+        y: number,
+        row: R,
+        index: number,
+        copy: CopyTexts,
+    ) => void;
     /** The pointer or focus resting on a row, before anything is pressed. */
     onRest?: (row: R) => void;
-    /** A row's actions, at its end, on the hovered, focused and selected rows - as the editor's lists. */
-    actions?: (row: R, index: number) => ReactNode;
+    /**
+     * A row's actions, at its end, on the hovered, focused and selected rows - as the editor's
+     * lists. `copy` says what a menu opened from them can copy: the row, and no cell.
+     */
+    actions?: (row: R, index: number, copy: () => CopyTexts) => ReactNode;
     /** Said in place of the rows when there are none. */
     empty: string;
     foot?: ReactNode;
@@ -429,7 +448,14 @@ export function DataTable<R>({
         ) {
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
-            onMenu(box.left + 16, box.bottom, row, index);
+            // Opened by the keys, the menu is on the row and on no cell of it.
+            onMenu(
+                box.left + 16,
+                box.bottom,
+                row,
+                index,
+                copyTexts(shown, row, undefined),
+            );
         }
     };
 
@@ -578,11 +604,21 @@ export function DataTable<R>({
                                     onContextMenu={(e) => {
                                         if (onMenu) {
                                             e.preventDefault();
+                                            const cell = (
+                                                e.target as Element
+                                            ).closest("td[data-column]");
                                             onMenu(
                                                 e.clientX,
                                                 e.clientY,
                                                 row,
                                                 index,
+                                                copyTexts(
+                                                    shown,
+                                                    row,
+                                                    cell?.getAttribute(
+                                                        "data-column",
+                                                    ) ?? undefined,
+                                                ),
                                             );
                                         }
                                     }}
@@ -602,6 +638,7 @@ export function DataTable<R>({
                                             <td
                                                 key={c.key}
                                                 className={cellClass(c)}
+                                                data-column={c.key}
                                             >
                                                 {c.cell(row)}
                                             </td>
@@ -614,7 +651,13 @@ export function DataTable<R>({
                                     {actions && (
                                         <td className="row-actions-cell">
                                             <span className="row-actions">
-                                                {actions(row, index)}
+                                                {actions(row, index, () =>
+                                                    copyTexts(
+                                                        shown,
+                                                        row,
+                                                        undefined,
+                                                    ),
+                                                )}
                                             </span>
                                         </td>
                                     )}

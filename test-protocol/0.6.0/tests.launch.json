@@ -996,6 +996,15 @@
   "PRV-125": {
     "open": "{repo}\\foc"
   },
+  "PRV-126": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-127": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-128": {
+    "open": "{repo}\\foc"
+  },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
   },

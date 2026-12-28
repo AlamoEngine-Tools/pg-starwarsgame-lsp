@@ -6,6 +6,7 @@
 // the selection let go only once no flyout is left for Escape to close.
 
 import { useEffect, useRef, useState } from "react";
+import { rowMenuOpen } from "../shared/RowMenu";
 import { useFlyoutBesideDock } from "../shared/useFlyoutBesideDock";
 import { matching, useMenuDismiss } from "../shared/useMenuDismiss";
 
@@ -126,6 +127,8 @@ export function useFlyouts({
      *
      * After the panels, so a flyout still closes first: Escape means "back out of the innermost
      * thing", and dropping a selection while a panel is open would be backing out of the wrong one.
+     * A row's menu is such a thing too: it closes on the same key, and the selection it was
+     * opened on stays.
      */
     useEffect(() => {
         if (selected.size === 0) {
@@ -139,7 +142,8 @@ export function useFlyouts({
                 !cameraOpen &&
                 !abilitiesOpen &&
                 !attackOpen &&
-                detailsRow === null
+                detailsRow === null &&
+                !rowMenuOpen()
             ) {
                 clearSelection();
             }

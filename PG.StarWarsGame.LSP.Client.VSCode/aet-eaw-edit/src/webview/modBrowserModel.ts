@@ -21,6 +21,7 @@ import type {
     TileLayout,
 } from "../protocol/modBrowser";
 import type { ModBrowserOpenLocation } from "../protocol/panels/modBrowser";
+import type { CopyTexts } from "./shared/dataTableModel";
 import type { IconName } from "./shared/Icon";
 import type { SearchMode } from "./shared/searchPattern";
 
@@ -1195,6 +1196,44 @@ export function menuChoices(groups: ActionChoice[][]): ActionChoice[][] {
     return groups
         .map((group) => group.filter((c) => !c.disabled))
         .filter((group) => group.length > 0);
+}
+
+/**
+ * A list row's menu with what the row can copy: in the group that copies the name, the cell the
+ * menu was opened on before it, under its column's heading, and the row after it. A value is copied
+ * by a menu entry, never by selecting the text a cell shows. A menu opened in the tree has no row
+ * of cells and stays as it is.
+ */
+export function withCopies(
+    groups: ActionChoice[][],
+    copy: CopyTexts | undefined,
+): ActionChoice[][] {
+    if (copy === undefined) {
+        return groups;
+    }
+
+    const entry = (action: string, label: string): ActionChoice => ({
+        action,
+        label,
+        disabled: false,
+    });
+
+    return groups.map((group) =>
+        group.some((c) => c.action === "copyName")
+            ? [
+                  ...(copy.cell === null
+                      ? []
+                      : [
+                            entry(
+                                "copyCell",
+                                l10n.t("Copy {0}", copy.cell.label),
+                            ),
+                        ]),
+                  ...group,
+                  entry("copyRow", l10n.t("Copy row")),
+              ]
+            : group,
+    );
 }
 
 /**

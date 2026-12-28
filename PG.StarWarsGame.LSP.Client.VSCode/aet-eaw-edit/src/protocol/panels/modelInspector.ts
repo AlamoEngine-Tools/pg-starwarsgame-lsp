@@ -24,7 +24,14 @@ export interface RequestSubMeshGeometry {
     count: number;
 }
 
-export type ModelInspectorToHost = ModelInspectorReady | RequestSubMeshGeometry;
+/** Text for the clipboard: the webview cannot reach it on every host, the extension can. */
+export interface CopyInspectorText {
+    type: "copy";
+    text: string;
+}
+
+export type ModelInspectorToHost =
+    ModelInspectorReady | RequestSubMeshGeometry | CopyInspectorText;
 
 /** What the inspector shows: the preview's pick, or null for nothing picked. */
 export interface SetInspectorSubject<S = unknown> {
