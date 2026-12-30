@@ -2,8 +2,8 @@
 // Keeps the public project board in step with .github/board/board.json.
 //
 //   node scripts/board-sync.js plan    every change the manifest asks for, nothing written; the
-//                                      board is issue-only, so the items of closed pull requests
-//                                      are archived as well
+//                                      board is issue-only, so every pull request item is
+//                                      archived as well, open ones included
 //   node scripts/board-sync.js check   the same, plus drift only the UI can fix and the issue
 //                                      rules; exits 1 when anything is off
 //   node scripts/board-sync.js apply   makes the changes plan lists, after writing a snapshot of
@@ -346,18 +346,20 @@ function planLabels(manifest, labels, changes, findings) {
     }
 }
 
-// The board is issue-only: a pull request shows through the issue it links. The item of a closed
-// or merged one is archived; an open one stays until it closes.
-function planPullRequestArchive(live) {
+// The board is issue-only: a pull request shows through the issue it links. The standing rule
+// archives every pull request item, open ones included; the one-off migration archived only the
+// closed and merged ones and left the open ones as a note.
+function planPullRequestArchive(live, {closedOnly = false} = {}) {
     const pullRequests = live.items.filter(i => i.type === 'PULL_REQUEST' && !i.archived).sort((a, b) => a.number - b.number);
-    const closed = pullRequests.filter(i => i.state !== 'OPEN');
-    const open = pullRequests.filter(i => i.state === 'OPEN').map(i => i.number);
-    const change = closed.length
+    const archived = closedOnly ? pullRequests.filter(i => i.state !== 'OPEN') : pullRequests;
+    const open = closedOnly ? pullRequests.filter(i => i.state === 'OPEN').map(i => i.number) : [];
+    const what = closedOnly ? 'closed pull request items' : 'pull request items';
+    const change = archived.length
         ? {
             kind: 'items-archive',
             projectId: live.project.id,
-            items: closed.map(({id, number}) => ({id, number})),
-            lines: [`archive ${closed.length} closed pull request items - ${closed.map(i => `#${i.number}`).join(' ')}`],
+            items: archived.map(({id, number}) => ({id, number})),
+            lines: [`archive ${archived.length} ${what} - ${archived.map(i => `#${i.number}`).join(' ')}`],
         }
         : null;
     return {change, open};
@@ -405,7 +407,6 @@ function checkIssues(manifest, live) {
         if (rules.prioritised.includes(item.issueType) && index >= triaged && !item.values.Priority) found.priority.push(item.number);
     }
     const onBoard = new Set(openItems.map(i => i.number));
-    const pullRequests = live.items.filter(i => i.type === 'PULL_REQUEST' && !i.archived).map(i => i.number);
 
     const texts = {
         'on-board': 'Open issues not on the board',
@@ -413,12 +414,10 @@ function checkIssues(manifest, live) {
         milestone: `Open issues whose milestone does not match the Status (a milestone from ${rules.firstScheduled} on, none before)`,
         type: 'Open issues past the first Status without a type',
         priority: `Open ${rules.prioritised.join(' and ')} issues from ${rules.firstTriaged} on without a Priority`,
-        'pull-requests': 'Pull request items not archived',
     };
     const numbers = {
         'on-board': live.openIssues.map(i => i.number).filter(n => !onBoard.has(n)),
         ...found,
-        'pull-requests': pullRequests,
     };
     const findings = [];
     for (const [rule, text] of Object.entries(texts)) {
@@ -802,7 +801,7 @@ function planMigration(manifest, migration, state, {repository = true} = {}) {
     }
 
     if (migration.archiveClosedPullRequests) {
-        const {change, open} = planPullRequestArchive(state.live);
+        const {change, open} = planPullRequestArchive(state.live, {closedOnly: true});
         if (change) changes.push(change);
         if (open.length) findings.push({level: 'note', text: 'Open pull request items stay on the board until they close', numbers: open});
     }
