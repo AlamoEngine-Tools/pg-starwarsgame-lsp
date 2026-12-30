@@ -882,6 +882,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   stood far outside the turrets of a large ship. They are drawn just outside the turret as the model shows
   it, without parts it keeps switched off such as a muzzle flash. A model whose turret arrived before its
   hull was also measured as that turret alone, which sized its fire arcs
+- **Skinned model opening off-centre** - the preview's camera aimed beside a model whose hull is skinned, so
+  a tall one such as the AT-AT opened cut off at the top of the view. The camera frames the model where its
+  bones stand it
 - **Effect cut off as it is switched off** - an effect that an ability's end, a change of the damage level or
   an animation hides vanished in one frame. It stops emitting and stays drawn until its particles have
   finished
