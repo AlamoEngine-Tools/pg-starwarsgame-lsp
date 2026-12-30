@@ -454,9 +454,9 @@ test('an issue on the board without a Status is reported', () => {
     assert.deepEqual(rule(findings, 'status').numbers, [7]);
 });
 
-test('an unarchived pull request item is reported, an archived one is not', () => {
-    const items = [rawItem({number: 10, type: 'PULL_REQUEST', state: 'MERGED'}), rawItem({number: 11, type: 'PULL_REQUEST', state: 'MERGED', archived: true})];
-    assert.deepEqual(rule(checkIssues(manifest(), live({items})), 'pull-requests').numbers, [10]);
+test('a pull request item is a planned archive, not an issue rule', () => {
+    const items = [rawItem({number: 10, type: 'PULL_REQUEST', state: 'OPEN'})];
+    assert.equal(rule(checkIssues(manifest(), live({items})), 'pull-requests'), undefined);
 });
 
 test('a missing Reported in label for the latest release is reported', () => {
@@ -639,7 +639,7 @@ test('apply writes labels through REST with the name encoded', () => {
     assert.ok(writes.some(w => w.startsWith('api -X POST repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels -f name=Cross-Language Support -f color=b48bee')));
 });
 
-test('the plan archives the items of closed and merged pull requests, never an open one', () => {
+test('the plan archives every pull request item, open, closed or merged, and no issue', () => {
     const items = [
         rawItem({number: 232, type: 'PULL_REQUEST', state: 'MERGED'}),
         rawItem({number: 233, type: 'PULL_REQUEST', state: 'CLOSED'}),
@@ -648,15 +648,22 @@ test('the plan archives the items of closed and merged pull requests, never an o
         rawItem({number: 75, status: STATUS.Backlog}),
     ];
     const change = planChanges(manifest(), '# Board\n', live({items})).changes.find(c => c.kind === 'items-archive');
-    assert.deepEqual(change.items, [{id: 'PVTI_232', number: 232}, {id: 'PVTI_233', number: 233}]);
+    assert.deepEqual(change.items, [{id: 'PVTI_232', number: 232}, {id: 'PVTI_233', number: 233}, {id: 'PVTI_234', number: 234}]);
     assert.equal(change.projectId, 'PVT_kwDOA7mztc4BlpSB');
+    assert.deepEqual(change.lines, ['archive 3 pull request items - #232 #233 #234']);
 });
 
-test('apply archives a closed pull request item through the archive mutation', () => {
-    const {gh, calls} = boardGh({items: [rawItem({number: 232, type: 'PULL_REQUEST', state: 'MERGED'})]});
+test('check fails on an open pull request item through the planned archive', () => {
+    const items = [rawItem({number: 234, type: 'PULL_REQUEST', state: 'OPEN'})];
+    const plan = planChanges(manifest(), '# Board\n', live({items}));
+    assert.equal(exitCode('check', {changes: plan.changes, findings: checkIssues(manifest(), live({items}))}), 1);
+});
+
+test('apply archives an open pull request item through the archive mutation', () => {
+    const {gh, calls} = boardGh({items: [rawItem({number: 234, type: 'PULL_REQUEST', state: 'OPEN'})]});
     apply({gh, repository: false});
     const archived = mutationsOf(calls).filter(b => /archiveProjectV2Item/.test(b.query ?? '')).map(b => b.variables.input);
-    assert.deepEqual(archived, [{projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_232'}]);
+    assert.deepEqual(archived, [{projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_234'}]);
 });
 
 test('apply on the board only leaves the repository labels alone', () => {
