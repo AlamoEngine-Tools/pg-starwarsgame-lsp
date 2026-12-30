@@ -4,6 +4,10 @@
 # One pull request per group, so a Monday brings at most one PR per ecosystem and kind rather than
 # one per package. Dependabot cannot carry an issue number, so its subjects are `chore(deps): ...`.
 # Every PR still runs the full test workflow before it can merge.
+#
+# Version updates are paused: `open-pull-requests-limit: 0` on every block below. The same grouped
+# pull requests were opened every Monday and closed unmerged. Security updates are not affected;
+# they have a limit of their own. To resume, set the limit back to 5.
 
 version: 2
 updates:
@@ -17,7 +21,7 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
@@ -58,6 +62,7 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
@@ -74,7 +79,7 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
@@ -105,6 +110,7 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    open-pull-requests-limit: 0
     commit-message:
       prefix: ci
       include: scope
