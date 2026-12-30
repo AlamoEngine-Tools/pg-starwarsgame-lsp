@@ -127,8 +127,10 @@ export function DockContent({
                     detailsRow={detailsRow}
                     groups={groups}
                     openInspector={inspection.openInspector}
+                    searchOpen={flyouts.effectSearchPressed}
                     selected={selected}
                     setAnchor={setAnchor}
+                    setSearchPressed={flyouts.setEffectSearchPressed}
                     setSelected={setSelected}
                     toggleGroup={toggleGroup}
                     tree={tree}

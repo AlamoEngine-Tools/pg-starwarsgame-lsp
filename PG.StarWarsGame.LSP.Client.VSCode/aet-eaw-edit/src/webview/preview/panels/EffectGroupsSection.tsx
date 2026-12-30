@@ -3,13 +3,16 @@
 
 // The model's particle systems by the group that switches them, as a tree: a group is a row with
 // one eye for all of its effects, and unfolded it lists them, each its row of the model tree a
-// second time. See `effectGroupTree`.
+// second time. See `effectGroupTree`. Its search is the plate every list has, on the section's own
+// corner: it finds an effect by its name, by its bone, or by the label of its group.
 
 import * as l10n from "@vscode/l10n";
 import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 
 import { IconButton } from "../../shared/Button";
 import { DockSection } from "../../shared/DockSection";
+import { SearchPlate } from "../../shared/SearchPlate";
+import { compileMatcher } from "../../shared/searchPattern";
 import { TreeRow } from "../../shared/TreeRow";
 import { effectGroupTree, effectSelectionRows } from "../effectGroupTree";
 import { type ParticleGroup } from "../particleScene";
@@ -29,8 +32,11 @@ export interface EffectGroupsSectionProps {
     detailsRow: string | null;
     groups: ParticleGroup[];
     openInspector: (rowId: string) => void;
+    /** Whether the search field is showing: the magnifier's state, and nothing else. */
+    searchOpen: boolean;
     selected: ReadonlySet<string>;
     setAnchor: Dispatch<SetStateAction<string | null>>;
+    setSearchPressed: Dispatch<SetStateAction<boolean>>;
     setSelected: Dispatch<SetStateAction<ReadonlySet<string>>>;
     toggleGroup: (group: ParticleGroup, visible: boolean) => void;
     tree: ModelTree;
@@ -42,23 +48,45 @@ export function EffectGroupsSection({
     detailsRow,
     groups,
     openInspector,
+    searchOpen,
     selected,
     setAnchor,
+    setSearchPressed,
     setSelected,
     toggleGroup,
     tree,
     treeItems,
 }: EffectGroupsSectionProps): React.JSX.Element {
+    const pattern = tree.effectFilter.trim();
+    const matcher = useMemo(
+        () => compileMatcher(pattern, tree.effectFilterMode),
+        [pattern, tree.effectFilterMode],
+    );
     const entries = useMemo(
-        () => effectGroupTree(groups, treeItems, tree.openEffectGroups),
-        [groups, treeItems, tree.openEffectGroups],
+        () =>
+            effectGroupTree(
+                groups,
+                treeItems,
+                tree.openEffectGroups,
+                pattern === "" ? undefined : matcher.test,
+            ),
+        [groups, treeItems, tree.openEffectGroups, pattern, matcher],
     );
     // The effects drawn, as what a click with Shift runs over and a row's menu copies from.
     const rows = useMemo(() => effectSelectionRows(entries), [entries]);
     const [menu, setMenu] = useState<NamesMenuState | null>(null);
+    const listed = entries.filter((entry) => entry.kind === "group").length;
 
     return (
-        <DockSection title={l10n.t("Effect groups")} count={groups.length}>
+        <DockSection
+            title={l10n.t("Effect groups")}
+            // How many of the groups a search lists, where one is set.
+            count={
+                pattern === ""
+                    ? groups.length
+                    : l10n.t("{0} of {1}", listed, groups.length)
+            }
+        >
             <ul className="effect-tree">
                 {entries.map((entry) => {
                     if (entry.kind === "group") {
@@ -207,7 +235,27 @@ export function EffectGroupsSection({
                     );
                 })}
             </ul>
+            {listed === 0 && (
+                <div className="field-note">
+                    {l10n.t("Nothing matches that filter.")}
+                </div>
+            )}
             <NamesMenu menu={menu} onClose={() => setMenu(null)} />
+            <SearchPlate
+                open={searchOpen}
+                pattern={tree.effectFilter}
+                mode={tree.effectFilterMode}
+                filtered={tree.effectFilter !== ""}
+                error={matcher.error}
+                placeholder={l10n.t("Filter by effect or bone")}
+                title={l10n.t("Filter the effects by name")}
+                onPattern={tree.setEffectFilter}
+                onMode={tree.setEffectFilterMode}
+                onOpen={setSearchPressed}
+                onReset={() => tree.setEffectFilter("")}
+                variant="sticky"
+                beside
+            />
         </DockSection>
     );
 }

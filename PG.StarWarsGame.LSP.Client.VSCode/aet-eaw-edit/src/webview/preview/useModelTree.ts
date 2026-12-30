@@ -71,13 +71,21 @@ export function useModelTree({
     viewportRef,
 }: ModelTreeInputs) {
     // The folds and the filter are the subject's, and start over with a new one.
-    const { collapsed, boneFilter, boneFilterMode, openEffectGroups } =
-        subject.view;
+    const {
+        collapsed,
+        boneFilter,
+        boneFilterMode,
+        openEffectGroups,
+        effectFilter,
+        effectFilterMode,
+    } = subject.view;
     const {
         collapsed: setCollapsed,
         boneFilter: setBoneFilter,
         boneFilterMode: setBoneFilterMode,
         openEffectGroups: setOpenEffectGroups,
+        effectFilter: setEffectFilter,
+        effectFilterMode: setEffectFilterMode,
     } = subject.set;
 
     /** So the opening fold happens once per subject rather than every time the tree is rebuilt. */
@@ -257,5 +265,9 @@ export function useModelTree({
         toggleCollapsed,
         openEffectGroups,
         toggleGroupOpen,
+        effectFilter,
+        setEffectFilter,
+        effectFilterMode,
+        setEffectFilterMode,
     };
 }

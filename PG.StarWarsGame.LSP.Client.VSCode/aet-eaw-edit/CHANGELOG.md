@@ -210,6 +210,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Effect groups as a tree** - the Effect groups section of the model preview lists a group as a row that
   folds open to its effects. The group's eye switches all of them and its count reads how many play. An
   effect's row has the eye, the selection and the details of its row in the model tree
+- **Search in the effect groups** - the Effect groups section has the search of the other lists. A pattern
+  lists the groups it finds an effect of, unfolded to those effects: by the effect's name, by its bone, or
+  by the group's label for all of that group
 - **Rename a campaign set** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list renames
   the set in every campaign of the project that names it, as one undo step. A dependency's campaigns keep
   their name ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),

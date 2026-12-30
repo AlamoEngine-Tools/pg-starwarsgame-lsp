@@ -45,11 +45,19 @@ export type EffectTreeEntry = EffectGroupEntry | EffectEntry;
  * An effect is found by the system its tree row carries, never by a row id made up from the system's:
  * a proxy's row is anchored on its bone. One whose row is not there yet - its part has not arrived -
  * counts towards the group and is listed once it is. An effect of two groups is a row in both.
+ *
+ * Under a search - `finds` says whether a text holds the pattern - a group is listed for the effects
+ * found in it, by their name or by the bone they stand under, and a group whose own label is found
+ * is listed with all of its effects: its label is its name for them. Every group listed is unfolded
+ * then, whatever `open` says, as a filter of the model tree never folds the rows that lead to a
+ * match: folded, a group would hide what was asked for. A group's count stays that of all its
+ * effects, since its eye still switches all of them.
  */
 export function effectGroupTree(
     groups: readonly ParticleGroup[],
     items: readonly TreeItem[],
     open: ReadonlySet<string>,
+    finds?: (text: string) => boolean,
 ): EffectTreeEntry[] {
     const byId = new Map(items.map((item) => [item.id, item]));
     const bySystem = new Map<string, TreeItem>();
@@ -70,7 +78,33 @@ export function effectGroupTree(
     const entries: EffectTreeEntry[] = [];
 
     for (const group of groups) {
-        const isOpen = open.has(group.id);
+        const effects = group.ids.flatMap((id) => {
+            const item = bySystem.get(id);
+
+            return item === undefined
+                ? []
+                : [
+                      {
+                          item,
+                          bone:
+                              item.parentId === null
+                                  ? ""
+                                  : (byId.get(item.parentId)?.name ?? ""),
+                      },
+                  ];
+        });
+        const byLabel = finds === undefined || finds(group.label);
+        const listed = byLabel
+            ? effects
+            : effects.filter(
+                  (effect) => finds(effect.item.name) || finds(effect.bone),
+              );
+
+        if (!byLabel && listed.length === 0) {
+            continue;
+        }
+
+        const isOpen = finds !== undefined || open.has(group.id);
 
         entries.push({
             kind: "group",
@@ -85,21 +119,12 @@ export function effectGroupTree(
             continue;
         }
 
-        for (const id of group.ids) {
-            const item = bySystem.get(id);
-
-            if (item === undefined) {
-                continue;
-            }
-
+        for (const { item, bone } of listed) {
             entries.push({
                 kind: "effect",
                 key: `${group.id}/${item.id}`,
                 item,
-                bone:
-                    item.parentId === null
-                        ? ""
-                        : (byId.get(item.parentId)?.name ?? ""),
+                bone,
             });
         }
     }

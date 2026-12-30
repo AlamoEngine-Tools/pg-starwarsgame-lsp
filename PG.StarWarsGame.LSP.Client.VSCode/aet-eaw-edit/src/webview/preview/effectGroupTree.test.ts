@@ -68,6 +68,82 @@ const drawn = (entries: readonly EffectTreeEntry[]): string[] =>
     );
 
 describe("the Effect groups tree", () => {
+    /** A search for plain text, as the section compiles one. */
+    const finds =
+        (pattern: string) =>
+        (text: string): boolean =>
+            text.toLowerCase().includes(pattern);
+
+    // A folded group would hide the effects that were asked for, so a search unfolds what it lists,
+    // as a filter of the model tree never folds the rows that lead to a match.
+    it("lists the groups a search finds an effect of, unfolded to the effects found", () => {
+        assert.deepEqual(
+            drawn(
+                effectGroupTree(
+                    [ENGINES, TURBO],
+                    ITEMS,
+                    new Set(),
+                    finds("pte_"),
+                ),
+            ),
+            [
+                "Turbo engines 0/2 none open",
+                "  pte_engine_sml @ engines_small",
+                "  pte_engine_lrg @ engines_big",
+            ],
+        );
+    });
+
+    it("finds an effect by the bone its row stands under", () => {
+        assert.deepEqual(
+            drawn(
+                effectGroupTree(
+                    [ENGINES, TURBO],
+                    ITEMS,
+                    new Set(),
+                    finds("engines_big"),
+                ),
+            ),
+            [
+                "Engines 2/2 all open",
+                "  pe_engine_lrg @ engines_big",
+                "Turbo engines 0/2 none open",
+                "  pte_engine_lrg @ engines_big",
+            ],
+        );
+    });
+
+    // No effect of the group holds the word: its name for them is the group's.
+    it("finds every effect of a group by the group's label", () => {
+        assert.deepEqual(
+            drawn(
+                effectGroupTree(
+                    [ENGINES, TURBO],
+                    ITEMS,
+                    new Set(),
+                    finds("turbo"),
+                ),
+            ),
+            [
+                "Turbo engines 0/2 none open",
+                "  pte_engine_sml @ engines_small",
+                "  pte_engine_lrg @ engines_big",
+            ],
+        );
+    });
+
+    it("lists nothing where a search finds nothing", () => {
+        assert.deepEqual(
+            effectGroupTree(
+                [ENGINES, TURBO],
+                ITEMS,
+                new Set(["family:engines"]),
+                finds("laser"),
+            ),
+            [],
+        );
+    });
+
     it("lists each group folded, with how many of its effects play", () => {
         assert.deepEqual(
             drawn(effectGroupTree([ENGINES, TURBO], ITEMS, new Set())),
