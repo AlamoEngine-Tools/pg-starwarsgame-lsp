@@ -8,6 +8,7 @@
 import { browser, expect } from "@wdio/globals";
 import { serverReady, tabLabels } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
+import { BROWSER_TAB } from "./modBrowser.js";
 import { openTextPage, rowTexts } from "./locGrid.js";
 
 const PLATE = ".grid-column .search-plate";
@@ -126,7 +127,7 @@ describe("SET-38", () => {
     before(async () => {
         await serverReady();
         await openTextPage("mastertextfile_english.dat");
-        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), {
+        await browser.waitUntil(async () => (await tabLabels()).some((label) => BROWSER_TAB.test(label)), {
             timeout: 60_000,
         });
         // The Inherited count arrives once the file is compared with the game's, and widens its button;

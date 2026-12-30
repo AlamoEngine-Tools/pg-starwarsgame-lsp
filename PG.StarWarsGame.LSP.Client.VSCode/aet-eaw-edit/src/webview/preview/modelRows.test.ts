@@ -35,6 +35,8 @@ interface RowsOptions {
     boneHidden?: number[];
     /** A model effect anchored on this bone, by index, under a name of its own. */
     effectOn?: number;
+    /** The name of that effect's proxy, which is what a rule finds it by. */
+    effectProxy?: string;
     /** The part that effect belongs to; the hull when absent. */
     effectPart?: string;
     /** The parts that are loaded and held off screen. */
@@ -62,6 +64,10 @@ function rowsWith(options: RowsOptions = {}): {
     unit: UnitRules;
     counting: Map<THREE.Mesh, boolean>;
     effectDrawn: () => boolean | undefined;
+    /** Whether the effect was last said to trail away rather than be cut. */
+    effectTrails: () => boolean | undefined;
+    /** Says whether the effect's proxy is tagged for the damage level shown. */
+    setEffectAtLevel: (shown: boolean) => void;
 } {
     const root = new THREE.Group();
     const rootBone = new THREE.Bone();
@@ -185,11 +191,13 @@ function rowsWith(options: RowsOptions = {}): {
     unit.setRules(options.rules ?? "game");
     const counting = new Map<THREE.Mesh, boolean>();
     let effectDrawn: boolean | undefined;
+    let effectTrails: boolean | undefined;
     const particleSystems = new Map<string, unknown>();
     if (options.effectOn !== undefined) {
         particleSystems.set("hull#0", {
             id: "hull#0",
             system: { name: "pe_glow", emitters: [] },
+            proxyName: options.effectProxy,
             origin: "model",
             state: { shown: true, writer: "file" },
             altVisible: true,
@@ -234,8 +242,13 @@ function rowsWith(options: RowsOptions = {}): {
         particles: {
             particleSystems,
             particlesVisible: true,
-            setParticleSystemDrawn: (_id: string, drawn: boolean) => {
+            setParticleSystemDrawn: (
+                _id: string,
+                drawn: boolean,
+                trails?: boolean,
+            ) => {
                 effectDrawn = drawn;
+                effectTrails = trails;
             },
         },
         assembly: {
@@ -268,6 +281,12 @@ function rowsWith(options: RowsOptions = {}): {
         unit,
         counting,
         effectDrawn: () => effectDrawn,
+        effectTrails: () => effectTrails,
+        setEffectAtLevel: (shown: boolean) => {
+            (
+                particleSystems.get("hull#0") as { altVisible: boolean }
+            ).altVisible = shown;
+        },
     };
 }
 
@@ -749,6 +768,52 @@ describe("ModelRows", () => {
         const shown = rowsWith({ rules: "file", effectOn: 2 });
         shown.rows.treeItems();
         assert.equal(shown.effectDrawn(), true);
+    });
+
+    // An ability that ends takes its effect away slowly - see `ParticleSystemInstance.setVisible`.
+    // The reader's own tick is "not on screen", which is now.
+    it("has an effect an ability switched off trail away, and one the reader hides cut", () => {
+        const { rows, unit, effectDrawn, effectTrails } = rowsWith({
+            rules: "game",
+            effectOn: 2,
+            effectProxy: "pgw_grav_well",
+        });
+        unit.setActiveAbilities(new Set(["INTERDICT"]));
+        rows.treeItems();
+        assert.equal(effectDrawn(), true, "the ability shows its effect");
+
+        unit.setActiveAbilities(new Set());
+        rows.treeItems();
+        assert.deepEqual([effectDrawn(), effectTrails()], [false, true]);
+
+        unit.setActiveAbilities(new Set(["INTERDICT"]));
+        rows.setItemsVisible(["particle:hull#0"], false);
+        rows.treeItems();
+        assert.deepEqual([effectDrawn(), effectTrails()], [false, false]);
+
+        // Nor does the reader giving a row back trail, where that lands on a rule's switch.
+        unit.setActiveAbilities(new Set());
+        rows.setItemsVisible(["particle:hull#0"], true);
+        assert.equal(effectDrawn(), true);
+        rows.applyRowOverrides([{ row: "particle:hull#0", override: null }]);
+        assert.deepEqual([effectDrawn(), effectTrails()], [false, false]);
+    });
+
+    // Measured in the game: an effect whose proxy is hidden stops emitting and its particles in
+    // flight finish - whichever of the model's own switches hid it. A change of the damage level
+    // and a clip took an effect off the screen in one frame.
+    it("has an effect its damage level hides trail away", () => {
+        const { rows, effectDrawn, effectTrails, setEffectAtLevel } = rowsWith({
+            rules: "file",
+            effectOn: 2,
+        });
+        rows.treeItems();
+        assert.equal(effectDrawn(), true);
+
+        setEffectAtLevel(false);
+        rows.resolveRows();
+
+        assert.deepEqual([effectDrawn(), effectTrails()], [false, true]);
     });
 
     // The unit stands in its idle, so the idle decides the effect as it decides the meshes. Nothing

@@ -7,7 +7,7 @@ import { browser, expect } from "@wdio/globals";
 import { serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import { columns as gridColumns, editCell, GRID, openTextPage, rowTexts, save, saveTitle } from "./locGrid.js";
-import { openOutline, tableReady } from "./modBrowser.js";
+import { BROWSER_TAB, openOutline, tableReady } from "./modBrowser.js";
 
 const english = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_ENGLISH.properties";
 const german = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_GERMAN.properties";
@@ -32,7 +32,7 @@ describe("PRV-89", () => {
     it("shows the grid in the browser's own tab and saves an edit into the file", async () => {
         await openTextPage(SET);
         // The grid is a page of the browser, not an editor tab of its own.
-        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), { timeout: 60_000 });
+        await browser.waitUntil(async () => (await tabLabels()).some((label) => BROWSER_TAB.test(label)), { timeout: 60_000 });
         expect((await tabLabels()).some((label) => label.startsWith("Loc:"))).toBe(false);
 
         await inNewestWebview(async () => {

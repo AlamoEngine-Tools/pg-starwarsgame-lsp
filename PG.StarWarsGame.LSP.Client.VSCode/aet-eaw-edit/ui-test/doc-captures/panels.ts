@@ -3,6 +3,7 @@
 import { browser } from "@wdio/globals";
 import { command } from "../protocol.js";
 import {
+    BROWSER_TAB,
     columns,
     entryHead,
     openRow,
@@ -381,7 +382,7 @@ const schemaEnum: Capture = {
             );
             await park();
         });
-        await shot("mod-browser/schema", checks, { tabs: ["Mod Browser"] });
+        await shot("mod-browser/schema", checks, { tabs: [BROWSER_TAB] });
     },
 };
 
@@ -442,7 +443,7 @@ const objectList: Capture = {
             );
             await park();
         });
-        await shot("mod-browser/list", checks, { tabs: ["Mod Browser"] });
+        await shot("mod-browser/list", checks, { tabs: [BROWSER_TAB] });
     },
 };
 
@@ -480,7 +481,7 @@ const objectEntry: Capture = {
             }
             await park();
         });
-        await shot("mod-browser/entry", checks, { tabs: ["Mod Browser"] });
+        await shot("mod-browser/entry", checks, { tabs: [BROWSER_TAB] });
     },
 };
 
@@ -524,7 +525,7 @@ const grid: Capture = {
             vscode.commands.executeCommand("workbench.view.explorer"),
         );
         await browser.pause(800);
-        await shot("localisation/grid", checks, { tabs: ["Mod Browser"] });
+        await shot("localisation/grid", checks, { tabs: [BROWSER_TAB] });
     },
 };
 
@@ -637,7 +638,7 @@ const fill: Capture = {
                     save,
                 );
             },
-            { tabs: ["Mod Browser"] },
+            { tabs: [BROWSER_TAB] },
         );
     },
 };
@@ -666,7 +667,7 @@ const credits: Capture = {
             async (checks) => {
                 checks.that(
                     groups.length === 2 &&
-                        groups[0].includes("Mod Browser") &&
+                        groups[0].some((l) => BROWSER_TAB.test(l)) &&
                         groups[1].some((l) =>
                             /^Preview: Credits_Ewoks/.test(l),
                         ),
@@ -675,7 +676,7 @@ const credits: Capture = {
                 );
             },
             {
-                tabs: ["Mod Browser", "Preview: Credits_Ewoks.csv"],
+                tabs: [BROWSER_TAB, "Preview: Credits_Ewoks.csv"],
                 sideBar: null,
             },
         );

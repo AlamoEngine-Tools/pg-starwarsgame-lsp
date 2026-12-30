@@ -88,7 +88,73 @@ describe("DataTable", () => {
         );
         assert.equal(html.match(/<th[ >]/g)?.length, 2);
         assert.equal(html.match(/<tr data-row-index/g)?.length, 3);
-        assert.match(html, /<td class="dim">SpaceUnit<\/td>/);
+        assert.match(
+            html,
+            /<td class="dim" data-column="type">SpaceUnit<\/td>/,
+        );
+    });
+
+    // A row's menu copies the cell it was opened on, so a cell says which column it is of.
+    it("names each cell's column", () => {
+        const html = table();
+
+        assert.equal(
+            html.match(/<td data-column="name">/g)?.length,
+            ROWS.length,
+        );
+        assert.equal(
+            html.match(/<td class="dim" data-column="type">/g)?.length,
+            ROWS.length,
+        );
+    });
+
+    /**
+     * A cell is a thing to select, so a drag over the table selects no characters. A column's
+     * definition can say that its cells' characters are wanted: asked as the table is drawn, and
+     * no where the definition says nothing.
+     */
+    describe("the characters of a cell", () => {
+        const html = table({
+            columns: [
+                {
+                    key: "name",
+                    label: "Name",
+                    cell: (r) => r.name,
+                    charactersSelectable: () => true,
+                },
+                {
+                    key: "type",
+                    label: "Type",
+                    cell: (r) => r.type,
+                    dim: true,
+                    charactersSelectable: () => false,
+                },
+                {
+                    key: "defined",
+                    label: "Defined",
+                    cell: (r) => String(r.defined),
+                },
+            ],
+        });
+
+        it("can be selected in the cells of a column whose definition says so", () => {
+            assert.equal(
+                html.match(/<td class="chars" data-column="name">/g)?.length,
+                ROWS.length,
+            );
+        });
+
+        it("cannot be selected where the definition says no, or says nothing", () => {
+            assert.equal(html.match(/class="[^"]*chars/g)?.length, ROWS.length);
+            assert.equal(table().includes("chars"), false);
+        });
+
+        it("takes a text selection by the table's own rule, against the table's none", () => {
+            assert.match(
+                dockChromeCss,
+                /\.data-table td\.chars\s*\{[^}]*user-select:\s*text/,
+            );
+        });
     });
 
     it("puts ONE row in the tab order - the selected one, else the first - and the keys move it", () => {

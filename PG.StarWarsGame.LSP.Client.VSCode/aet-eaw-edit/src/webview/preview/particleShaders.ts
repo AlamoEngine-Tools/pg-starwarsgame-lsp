@@ -165,17 +165,28 @@ attribute float iFrame;
 attribute float iStretch;
 
 uniform float uWorldOriented;
+// At the precision the pixel shaders read it with: a program whose two shaders declare one uniform
+// at two precisions does not link.
+uniform mediump float uColumns;
 
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
-varying float vFrame;
+varying vec2 vCell;
 
 void main() {
     vUv = corner * 0.5 + 0.5;
     vColor = iColor;
     vAlpha = iAlpha;
-    vFrame = iFrame;
+
+    // The sheet's cell is picked HERE, where the frame is exact. A pixel is handed what the vertices
+    // hold interpolated, and frame 2 of a 2x2 sheet reached some pixels as 1.99999 - row 0 and a
+    // column just short of 2, the sheet's whole first quarter in place of its third frame.
+    // The sheet is a grid of frames indexed top-down from 0, which is both how the engine indexes
+    // them and how a DDS stores its rows.
+    float index = floor(mod(iFrame, uColumns * uColumns) + 0.5);
+    float row = floor((index + 0.5) / uColumns);
+    vCell = vec2(index - row * uColumns, row) / uColumns;
 
     // A streak is this same quad with ONE corner pulled out behind the particle - the one on the
     // 135 degree diagonal, which the rotation below then swings opposite the direction of travel.
@@ -218,7 +229,7 @@ precision mediump float;
 
 varying vec2 vUv;
 varying float vAlpha;
-varying float vFrame;
+varying vec2 vCell;
 
 uniform sampler2D uMap;
 uniform float uHasMap;
@@ -230,9 +241,7 @@ void main() {
     }
 
     float cell = 1.0 / uColumns;
-    float index = mod(vFrame, uColumns * uColumns);
-    vec2 origin = vec2(mod(index, uColumns) * cell, floor(index / uColumns) * cell);
-    vec4 texel = texture2D(uMap, origin + vUv * cell);
+    vec4 texel = texture2D(uMap, vCell + vUv * cell);
 
     // attenuation = base_texel.a * In.Tex1.z, where that last is the particle's own alpha.
     gl_FragColor = vec4(texel.rgb, texel.a * vAlpha);
@@ -245,7 +254,7 @@ precision mediump float;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
-varying float vFrame;
+varying vec2 vCell;
 
 uniform sampler2D uMap;
 uniform float uHasMap;
@@ -258,12 +267,9 @@ void main() {
     vec4 texel = vec4(1.0);
 
     if (uHasMap > 0.5) {
-        // The sheet is a grid of frames indexed top-down from 0, which is both how the engine
-        // indexes them and how a DDS stores its rows.
+        // The frame's cell of the sheet, picked by the vertex shader.
         float cell = 1.0 / uColumns;
-        float index = mod(vFrame, uColumns * uColumns);
-        vec2 origin = vec2(mod(index, uColumns) * cell, floor(index / uColumns) * cell);
-        texel = texture2D(uMap, origin + vUv * cell);
+        texel = texture2D(uMap, vCell + vUv * cell);
     }
 
     // MODULATE, exactly as the engine's texture stage: the sheet times the tracked colour, with NO

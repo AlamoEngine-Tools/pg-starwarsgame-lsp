@@ -969,6 +969,45 @@
   "PRV-115": {
     "open": "C:\\temp\\aet-test-PRV-quiet"
   },
+  "PRV-117": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-118": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-119": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-120": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-121": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-122": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-123": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-124": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-125": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-126": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-127": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-128": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-129": {
+    "open": "{repo}\\eaw"
+  },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
   },

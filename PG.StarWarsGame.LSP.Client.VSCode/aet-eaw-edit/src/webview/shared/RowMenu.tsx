@@ -141,3 +141,11 @@ export function menuAction(action: () => void, close: () => void) {
         close();
     };
 }
+
+/**
+ * Whether a row's menu is open on the page. For an owner whose own Escape rule must leave the key
+ * to the menu: the menu closes on it, and nothing behind the menu is backed out of with it.
+ */
+export function rowMenuOpen(): boolean {
+    return document.querySelector(".row-menu") !== null;
+}

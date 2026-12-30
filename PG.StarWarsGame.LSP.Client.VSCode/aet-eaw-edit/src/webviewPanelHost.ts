@@ -46,6 +46,12 @@ export interface WebviewPanelSpec {
      */
     readonly viewType: string;
     readonly title: string;
+    /**
+     * The title names the project whatever the number of projects the window runs. For a panel
+     * that shows a whole project: its own title names no subject, so the project is the one thing
+     * that says what the tab holds.
+     */
+    readonly alwaysNamesProject?: boolean;
     readonly column: vscode.ViewColumn;
     /** Bundle to load, relative to `out/webview`. */
     readonly script: string;
@@ -96,7 +102,7 @@ export abstract class WebviewPanelHost<
 
     /**
      * Tells every panel how many projects the window runs, and retitles the open ones: a title
-     * names its project only while there are several.
+     * names its project only while there are several, unless its panel names it always.
      */
     static setProjectCount(count: number): void {
         WebviewPanelHost._projectCount = count;
@@ -109,6 +115,8 @@ export abstract class WebviewPanelHost<
     readonly project: PanelProject;
     /** The panel's own title, before the project name is added. */
     private _title: string;
+    /** Whether the title names the project with one project too. */
+    private readonly _alwaysNamesProject: boolean;
 
     /**
      * The tab was closed.
@@ -146,6 +154,7 @@ export abstract class WebviewPanelHost<
     ) {
         this.project = spec.project;
         this._title = spec.title;
+        this._alwaysNamesProject = spec.alwaysNamesProject === true;
         const localResourceRoots = [
             // Everything the webviews load lives under out/. The VSIX is packaged with
             // `vsce package --no-dependencies`, so anything addressed via node_modules 404s in
@@ -304,7 +313,10 @@ export abstract class WebviewPanelHost<
         return params;
     }
 
-    /** Retitles the panel; the project's name is added while the window runs several. */
+    /**
+     * Retitles the panel; the project's name is added while the window runs several, and always
+     * for a panel that names its project always.
+     */
     protected setTitle(title: string): void {
         this._title = title;
         this._applyTitle();
@@ -315,6 +327,7 @@ export abstract class WebviewPanelHost<
             this._title,
             this.project.name,
             WebviewPanelHost._projectCount,
+            this._alwaysNamesProject,
         );
     }
 

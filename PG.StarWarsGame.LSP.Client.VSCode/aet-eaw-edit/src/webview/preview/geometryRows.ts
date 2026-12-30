@@ -17,6 +17,7 @@ import {
     type GeometryTable,
     type SubMeshGeometryPage,
 } from "../../protocol/modelPreview";
+import type { CopyTexts } from "../shared/dataTableModel";
 
 /**
  * Rows per request.
@@ -53,6 +54,8 @@ export interface GeometryRows {
     columns: readonly string[];
     /** Formatted rows, in table order, contiguous from row zero. */
     rows: readonly (readonly string[])[];
+    /** What copying each cell writes, in step with {@link rows}: numbers as the file has them. */
+    copy: readonly (readonly string[])[];
     /** Rows in the whole table, which is what makes the list a part of something. */
     total: number;
     /** Why the table is empty, when it is empty for a reason. */
@@ -114,6 +117,7 @@ export function appendPage(
         table,
         columns: view.columns,
         rows: view.rows,
+        copy: view.copy,
         total,
         ...(view.note === undefined ? {} : { note: view.note }),
     };
@@ -127,13 +131,50 @@ export function appendPage(
     }
 
     const tail = view.rows.slice(current.rows.length - page.offset);
+    const copyTail = view.copy.slice(current.rows.length - page.offset);
 
     return {
         ...current,
         total,
         ...(view.note === undefined ? {} : { note: view.note }),
         rows: tail.length === 0 ? current.rows : [...current.rows, ...tail],
+        copy:
+            copyTail.length === 0
+                ? current.copy
+                : [...current.copy, ...copyTail],
     };
+}
+
+/**
+ * What a row's menu can copy: the cell it was opened on, under its column's heading, and the row
+ * as its cells with a tab between two. Null for a row that is not in hand.
+ */
+export function rowCopy(
+    rows: GeometryRows,
+    at: number,
+    column: number | undefined,
+): CopyTexts | null {
+    const cells = rows.copy[at];
+    if (cells === undefined) {
+        return null;
+    }
+
+    const text = column === undefined ? undefined : cells[column];
+
+    return {
+        cell:
+            column === undefined || text === undefined || text === ""
+                ? null
+                : { label: rows.columns[column] ?? "", text },
+        row: cells.join("\t"),
+    };
+}
+
+/** The table as text: its headings, then its rows, a line each, a tab between two cells. */
+export function tableText(rows: GeometryRows): string {
+    return [rows.columns, ...rows.copy]
+        .map((cells) => cells.join("\t"))
+        .join("\n");
 }
 
 /** The offset to ask for next, or null when there is nothing more to fetch. */

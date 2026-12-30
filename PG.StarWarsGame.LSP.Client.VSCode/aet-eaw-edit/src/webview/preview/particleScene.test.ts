@@ -10,6 +10,7 @@ import type {
 } from "../../protocol/modelPreview";
 import {
     effectPrefix,
+    groupChanges,
     type GroupingContext,
     groupState,
     listedInModelTree,
@@ -342,6 +343,28 @@ describe("particleGroups", () => {
 });
 
 describe("groupState", () => {
+    // A press used to write "shown" or "hidden" on every member, also where the model already did
+    // that. Such a word outranks every switch of the model for good: MEASURED on a mod's capital
+    // ship, one press on and off left 193 rows set by hand, and a hardpoint destroyed afterwards
+    // lit no fire.
+    it("writes the reader's word on a group's rows only where it disagrees with the model", () => {
+        const authored = new Map([
+            ["particle:blink", true],
+            ["bone:3", false],
+        ]);
+        const rows = [...authored.keys()];
+        const drawn = (row: string): boolean => authored.get(row) ?? true;
+
+        assert.deepEqual(groupChanges(rows, true, drawn), [
+            { row: "particle:blink", override: null },
+            { row: "bone:3", override: "shown" },
+        ]);
+        assert.deepEqual(groupChanges(rows, false, drawn), [
+            { row: "particle:blink", override: "hidden" },
+            { row: "bone:3", override: null },
+        ]);
+    });
+
     const group = {
         id: "family:engines",
         label: "Engines",

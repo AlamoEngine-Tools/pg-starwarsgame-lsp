@@ -9,12 +9,14 @@ import {
     deathClip,
     effectState,
     fileState,
+    isModelSwitch,
     resolveRow,
     restingClip,
     ruleState,
     type RowFacts,
     setRow,
     subtreeHiddenByReader,
+    type VisibilityLink,
 } from "./visibility";
 
 /** A part every switch shows: the file draws it, no clip speaks, and both levels include it. */
@@ -577,5 +579,32 @@ describe("becauseText", () => {
         for (const because of reasons) {
             assert.doesNotMatch(becauseText(because), / s\b/);
         }
+    });
+});
+
+describe("isModelSwitch", () => {
+    // Measured in the game: an effect whose proxy is hidden stops emitting and its particles in
+    // flight finish, whichever of the model's switches hid it - its state, its bone's track, its
+    // damage level. What the reader, a master or the kind of geometry hides is the preview's own
+    // and goes at once.
+    it("tells the model's own switches from the preview's", () => {
+        const links: VisibilityLink[] = [
+            "master",
+            "ancestor",
+            "you",
+            "archetype",
+            "file",
+            "rules",
+            "animation",
+            "idle",
+            "pose",
+            "alt",
+            "lod",
+        ];
+
+        assert.deepEqual(
+            links.filter((link) => isModelSwitch(link)),
+            ["file", "rules", "animation", "idle", "pose", "alt", "lod"],
+        );
     });
 });

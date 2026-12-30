@@ -26,6 +26,7 @@ export function InspectorBody({
     geometry,
     geometryError,
     onGeometry,
+    onCopy,
     onOpenTable,
 }: {
     /** The row being described, or null before the preview has sent one. */
@@ -37,6 +38,8 @@ export function InspectorBody({
     geometryError: string | null;
     /** Fetches one more page of the open table. */
     onGeometry: (table: GeometryTable, offset: number) => void;
+    /** Text for the clipboard: a cell, a row or a whole table. */
+    onCopy: (text: string) => void;
     /** Switches tab, which starts that table again from row zero. */
     onOpenTable: (table: GeometryTable) => void;
 }): React.JSX.Element {
@@ -149,7 +152,12 @@ export function InspectorBody({
                 )}
 
                 {geometry !== null && geometry.table === selectedTable ? (
-                    <GeometryRowsTable rows={geometry} onMore={onGeometry} />
+                    <GeometryRowsTable
+                        rows={geometry}
+                        failed={geometryError !== null}
+                        onMore={onGeometry}
+                        onCopy={onCopy}
+                    />
                 ) : (
                     selectedTable !== null &&
                     geometryError === null && (

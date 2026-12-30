@@ -201,6 +201,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds, 5000 by
   default. Left empty, every list loads whole
   ([#378](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/378))
+- **Values copied from a row's menu** - the context menu of a row in a list of the Mod Browser copies the cell
+  it was opened on and the row. The geometry tables of the model inspector copy a cell, a row, or the whole
+  table, each number as the file has it, and a row of the model tree its name or the names of the selection
 - **Rename a campaign set** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list renames
   the set in every campaign of the project that names it, as one undo step. A dependency's campaigns keep
   their name ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),
@@ -860,6 +863,49 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   the script's `require` of that library was called unused. The file runs with the script's globals, and both
   checks count them. A library file of nothing but `require`s has none called unused
   ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
+- **Wrong sprite from a particle texture sheet** - from some camera positions an effect drew the wrong part of
+  its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
+  for each particle, no longer for each pixel
+- **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
+  stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
+  arrived before its hull was also measured as that turret alone, which sized its fire arcs
+- **Effect cut off as it is switched off** - an effect that an ability's end, a change of the damage level or
+  an animation hides vanished in one frame. It stops emitting and stays drawn until its particles have
+  finished
+- **Effect drawn only the first time it is shown** - an effect of finite bursts, such as a damage fire, drew
+  nothing when its row or its group was switched on a second time. An effect shown again plays from its
+  start. A group's switch also left each of its rows set by hand, and writes only what differs from the model
+- **Explosions replayed with the effects** - replaying the effects set off the explosions of the destroyed
+  hardpoints again. An explosion is played once and leaves the scene with a replay
+- **Particle effects drawn in the wrong order** - every emitter of a scene was ordered by its place inside its
+  own effect, so the smoke of a near fire was drawn before the flames of a far one. An effect is drawn whole,
+  the farthest first, and the particles of a smoke-type emitter are drawn the farthest first as well
+- **First particle of an effect one interval late** - a continuous emitter waited one interval of its rate
+  before its first particle, a whole second for a one-a-second engine glow. It emits the moment it starts, and
+  a new particle stands where the time since its moment puts it, whatever the frame rate
+- **Particles of a moving effect in clumps** - a new particle stood where the frame had its emitter, so the
+  particles of a moving or turning effect lay a frame's travel apart. Each is born where the emitter was at
+  its own moment, and the bursts of a burst emitter are timed the same way
+- **Linked effect not turning with its bone** - the particles of an emitter linked to its system went along
+  with the bone and stayed unturned as it turned. They go round with it as well
+- **Particle moved by the emitter's speed twice** - a particle of a link strength took its share of the
+  emitter's speed into its own and was carried by the same share every frame. It is carried, and no more
+- **Short-lived particles never drawn** - a particle that lives shorter than a frame was dropped before it
+  was drawn. It is drawn for the frame it is emitted in and ends with the next
+- **Inward speed and acceleration the wrong way round** - a particle with an inward speed or an inward
+  acceleration moved towards its emitter where the game moves it away, and the reverse. The acceleration also
+  kept the direction the particle was born in; it acts along the line from the emitter to the particle
+- **Trail of an effect in beads** - a trail was emitted where each parent particle stood at the end of a
+  frame, a bead a frame behind a fast spark. Its particles lie along the way the parent particle went, and a
+  burst emitter named as a trail drags none, as in the game
+- **Death effects the game never plays** - an emitter named for a particle's death fired whatever it was. As
+  in the game, only a burst emitter without a delay fires, and its burst count is a count of deaths
+- **Text selected in trees and tables** - a drag or a shift-click over a tree's rows or a table's cells
+  selected their characters, as on a page of text. A row or a cell is selected as one, and a drag over the
+  model tree selects the rows it passes
+- **Mod Browser tab not naming its mod** - the tab read `Mod Browser` until a second project ran in the
+  window, so nothing on it said which mod it shows. It names its project always, as in
+  `Mod Browser - Empire at War - Vanilla`
 
 ### Diagnostic IDs
 

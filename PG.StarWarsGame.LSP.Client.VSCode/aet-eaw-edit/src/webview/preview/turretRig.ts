@@ -22,6 +22,7 @@ import {
     fireConeSurface,
 } from "./fireArc";
 import {
+    reachOf,
     trackRadius,
     trackSegments,
     stopTicks,
@@ -594,15 +595,13 @@ export class TurretRig {
         return false;
     }
 
-    /** Re-sizes the arcs and the handle tracks for a new model scale. See `PreviewViewport.setModelScale`. */
+    /**
+     * Re-sizes the arcs for a new model scale. See `PreviewViewport.setModelScale`. The handle tracks
+     * need nothing: they are measured in the model's own units and drawn at its scale with it.
+     */
     applyModelScale(): void {
         for (const arc of this.arcs) {
             this.applyArcScale(arc);
-        }
-
-        for (const nodes of this.turretHandleNodes.values()) {
-            nodes.yaw.track.scale.setScalar(1 / this.context.modelScale);
-            nodes.pitch.track.scale.setScalar(1 / this.context.modelScale);
         }
     }
 
@@ -971,7 +970,9 @@ export class TurretRig {
             this.hoveredTurret = null;
         }
 
-        const radius = trackRadius(this.context.cameraRig.modelSpan());
+        // In the model's own units, as the tracks are: the span is measured in the world.
+        const span =
+            this.context.cameraRig.modelSpan() / this.context.modelScale;
 
         for (const handle of handles) {
             if (this.turretHandleNodes.has(handle.id)) {
@@ -994,6 +995,13 @@ export class TurretRig {
                 continue;
             }
 
+            // One radius for both tracks, measured round the bone that carries the whole turret.
+            const shape = this.shapeOf(yawBone);
+            const radius = trackRadius(
+                span,
+                reachOf(shape.map((piece) => piece.box)),
+            );
+
             this.turretHandleNodes.set(handle.id, {
                 yaw: this.buildTurretHandle(handle, "yaw", yawBone, radius),
                 // One bone doing both - the model names no barrel, or names one it does not carry -
@@ -1007,7 +1015,7 @@ export class TurretRig {
                     pitchBone === yawBone,
                 ),
             });
-            this.turretShapes.set(handle.id, this.shapeOf(yawBone));
+            this.turretShapes.set(handle.id, shape);
         }
 
         this.applyTurretAims();
@@ -1178,10 +1186,8 @@ export class TurretRig {
         track.add(stops);
         track.add(knob);
 
-        // The bone is inside the scaled geometry and the radius is a world length - it comes from
-        // the subject's world span - so the handle undoes the scale exactly as a bone-frame arc
-        // does. Without this a 0.5-scale ship's handles would be drawn at half their size.
-        track.scale.setScalar(1 / this.context.modelScale);
+        // The radius is in the bone's own units - it is measured round what the bone carries - so
+        // the track takes no scale of its own: it is drawn at the model's scale, as its turret is.
 
         // On an ANCHOR beside the bone, not on the bone: the track shows the stops, and the stops do
         // not move when the turret does. A bone always has a parent inside a loaded model; the

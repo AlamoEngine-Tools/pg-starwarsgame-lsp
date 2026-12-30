@@ -114,6 +114,8 @@ export class ModBrowserPanel extends WebviewPanelHost<
             project,
             viewType: "aetModBrowser",
             title: vscode.l10n.t("Mod Browser"),
+            // The browser shows the whole project: its tab says which one, with one project too.
+            alwaysNamesProject: true,
             column: vscode.ViewColumn.Active,
             script: "modBrowser.js",
             bodyStyle: FILLING_BODY_STYLE,

@@ -25,6 +25,17 @@ describe("UI spec order", () => {
         assert.equal(readsClipboard(["SET-04.spec.ts"], read), true);
     });
 
+    it("finds a test that reads what it copied through the protocol module's helper", async () => {
+        const { readsClipboard } = await load();
+        const read = folder({
+            "PRV-126.spec.ts":
+                'import { clipboardText, emptyClipboard } from "../protocol.js";\nconst cell = await clipboardText("cell");',
+            "PRV-01.spec.ts": 'import { serverReady } from "../protocol.js";',
+        });
+        assert.equal(readsClipboard(["PRV-126.spec.ts"], read), true);
+        assert.equal(readsClipboard(["PRV-01.spec.ts"], read), false);
+    });
+
     it("finds a test whose later part or own helper reads the clipboard", async () => {
         const { readsClipboard } = await load();
         const read = folder({

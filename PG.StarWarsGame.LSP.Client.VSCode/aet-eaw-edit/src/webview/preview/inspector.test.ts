@@ -567,6 +567,41 @@ describe("geometryTable", () => {
         assert.equal(table.rows[0][5], "0, 0, 0");
     });
 
+    /**
+     * A value is copied by a menu entry, and what it writes is the number as the file has it. The
+     * table rounds to four decimals to be read; a copy that did the same would hand on a value
+     * the file does not hold.
+     */
+    it("keeps what a copy writes beside what is shown: the stored number, not the rounded one", () => {
+        const table = geometryTable(
+            page({
+                vertices: [
+                    {
+                        ...vertex,
+                        position: [-12.39999962, 3.22000003, 51.77000046],
+                    },
+                ],
+            }),
+        );
+
+        assert.equal(table.rows[0][1], "-12.4, 3.22, 51.77");
+        assert.equal(table.copy[0][1], "-12.39999962, 3.22000003, 51.77000046");
+        assert.equal(table.copy[0][0], "4");
+        assert.equal(table.copy[0][8], "0, 1, 0, 0");
+        assert.equal(table.copy[0].length, table.columns.length);
+    });
+
+    it("writes a face and a bone slot as they are shown", () => {
+        const faces = geometryTable(
+            page({
+                table: "faces",
+                faces: [{ index: 0, v0: 1, v1: 2, v2: 3 }],
+            }),
+        );
+
+        assert.deepEqual(faces.copy, faces.rows);
+    });
+
     it("lays faces out as their three vertex indices", () => {
         const table = geometryTable(
             page({

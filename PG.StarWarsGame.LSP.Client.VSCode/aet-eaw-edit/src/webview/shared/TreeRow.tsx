@@ -41,6 +41,9 @@ export function TreeRow({
     className,
     title,
     onClick,
+    onPointerDown,
+    onPointerEnter,
+    onContextMenu,
     children,
 }: {
     id: string;
@@ -56,6 +59,11 @@ export function TreeRow({
     /** The row's tooltip; its name by default. */
     title?: string;
     onClick?: (event: React.MouseEvent<HTMLLIElement>) => void;
+    /** A press on the row and the pointer coming onto it: what an owner that selects by a drag needs. */
+    onPointerDown?: (event: React.PointerEvent<HTMLLIElement>) => void;
+    onPointerEnter?: (event: React.PointerEvent<HTMLLIElement>) => void;
+    /** A right click on the row, for an owner whose rows have a menu. */
+    onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
     /** Controls at the row's end. */
     children?: ReactNode;
 }): React.JSX.Element {
@@ -66,6 +74,9 @@ export function TreeRow({
             style={{ paddingLeft: INSET + depth * INDENT }}
             title={title ?? name}
             onClick={onClick}
+            onPointerDown={onPointerDown}
+            onPointerEnter={onPointerEnter}
+            onContextMenu={onContextMenu}
         >
             <span
                 className={expandable ? "twisty" : "twisty leaf"}

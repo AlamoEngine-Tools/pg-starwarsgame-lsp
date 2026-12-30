@@ -16,6 +16,7 @@ import {
     type Resolution,
     type OverrideChange,
     resolveRow,
+    isModelSwitch,
     type RowFacts,
     castsShadow,
     fileState,
@@ -108,6 +109,8 @@ export class ModelRows {
     private readonly rowNames = new Map<string, string>();
     /** The reader's word, one per ROW. The only thing a tick writes. */
     private readonly rowOverrides = new Map<string, RowOverride>();
+    /** Whether the chain is running for a change the reader made. See `resolveRowsForReader`. */
+    private byReader = false;
     /** The last resolution per row, so the tree can report why a row looks as it does. */
     private rowResolutions = new Map<string, Resolution>();
     /**
@@ -611,7 +614,7 @@ export class ModelRows {
             }
         }
 
-        this.resolveRows();
+        this.resolveRowsForReader();
     }
 
     /** What the reader has said about each row, for carrying across a reopen. */
@@ -634,7 +637,22 @@ export class ModelRows {
      */
     clearRowOverrides(): void {
         this.rowOverrides.clear();
-        this.resolveRows();
+        this.resolveRowsForReader();
+    }
+
+    /**
+     * Runs the chain for a change the READER made. What it takes off screen goes at once, also
+     * where giving a row back lands on a rule's switch: only the unit's own rules switching an
+     * effect off let it trail away - see {@link resolveRows}.
+     */
+    private resolveRowsForReader(): void {
+        this.byReader = true;
+
+        try {
+            this.resolveRows();
+        } finally {
+            this.byReader = false;
+        }
     }
 
     /**
@@ -797,9 +815,16 @@ export class ModelRows {
             }
 
             if (target.particleId !== undefined) {
+                // Switched off by one of the model's own switches - an ability ending, a clip's
+                // track, a change of the damage level - and not by the reader or a master: the effect
+                // trails away.
+                const decidedBy = resolutions.get(rowId)?.decidedBy;
                 this.context.particles.setParticleSystemDrawn(
                     target.particleId,
                     visible,
+                    !this.byReader &&
+                        decidedBy !== undefined &&
+                        isModelSwitch(decidedBy),
                 );
             }
         }

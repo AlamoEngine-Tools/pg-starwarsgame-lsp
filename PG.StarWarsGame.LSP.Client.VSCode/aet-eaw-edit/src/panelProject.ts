@@ -6,8 +6,8 @@
 // A panel talks to one project's server for its whole life. It gets that project when it opens and
 // never follows the active editor afterwards: a panel that did would show one project's data and
 // write through another's server the moment a file of the other project came to the front. Its tab
-// is filed under the project, its title names the project once the window runs several, and it
-// takes only that project's refreshes.
+// is filed under the project, its title names the project once the window runs several - the Mod
+// Browser's always - and it takes only that project's refreshes.
 //
 // Pure, so the rule is testable without a VS Code host.
 
@@ -53,17 +53,20 @@ export function projectSubjectKey(projectKey: string, subject: string): string {
 }
 
 /**
- * A panel's title: its own, with the project's name once the window runs more than one project.
+ * A panel's title: its own, with the project's name once the window runs more than one project,
+ * or whatever the number for a panel that always names its project.
  *
  * Two projects' panels for one subject would otherwise carry the same title, and nothing on the tab
- * would say which server is behind it.
+ * would say which server is behind it. A panel whose subject IS the project - the Mod Browser - has
+ * nothing but the project to say what it shows, so it names it with one project too.
  */
 export function projectTitle(
     title: string,
     projectName: string,
     projectCount: number,
+    always = false,
 ): string {
-    return projectCount > 1 && projectName
+    return (always || projectCount > 1) && projectName
         ? `${title} - ${projectName}`
         : title;
 }

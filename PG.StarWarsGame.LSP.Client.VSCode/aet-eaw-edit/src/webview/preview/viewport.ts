@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { FIELD_OF_VIEW } from "./framing";
+import { TransparentOrder } from "./drawOrder";
 import type { PreviewBreakoffProp } from "../../protocol/modelPreview";
 import { type TurretAim } from "./turretHandles";
 import { OverlayLayer } from "./overlayLayer";
@@ -161,6 +162,14 @@ export class PreviewViewport {
         });
         this.renderer.setPixelRatio(
             Math.min(globalThis.devicePixelRatio ?? 1, 2),
+        );
+
+        // What is blended is drawn in the game's order, which is not three's - see `drawOrder.ts`.
+        this.renderer.setTransparentSort(
+            new TransparentOrder(
+                () => this.camera,
+                () => this.renderer.info.render.frame,
+            ).compare,
         );
 
         // Two shadow techniques, one per renderer. The Game renderer casts the engine's: stencil

@@ -56,6 +56,7 @@ function render(
             geometry={null}
             geometryError={null}
             onGeometry={() => undefined}
+            onCopy={() => undefined}
             onOpenTable={() => undefined}
         />,
     );

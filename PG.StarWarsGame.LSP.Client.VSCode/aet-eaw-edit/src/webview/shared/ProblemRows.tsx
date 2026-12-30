@@ -20,7 +20,7 @@ import {
 } from "./problemList";
 import { menuAction, RowMenuFrame } from "./RowMenu";
 
-/** One of a row's own entries in its menu, after Copy and Copy Message. */
+/** One of a row's own entries in its menu, after Copy and Copy message. */
 export interface ProblemMenuItem {
     label: string;
     run: () => void;
@@ -234,7 +234,7 @@ export function ProblemRows(props: ProblemRowsProps): React.JSX.Element {
                             close,
                         )}
                     >
-                        {l10n.t("Copy Message")}
+                        {l10n.t("Copy message")}
                     </button>
                     {(props.menu?.(menu.problem) ?? []).map((item, index) => (
                         <Fragment key={item.label}>
