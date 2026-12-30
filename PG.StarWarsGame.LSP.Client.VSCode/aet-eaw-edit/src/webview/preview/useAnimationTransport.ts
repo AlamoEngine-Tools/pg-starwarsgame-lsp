@@ -21,6 +21,7 @@ import {
     groupAnimations,
 } from "./animationNames";
 import { blendSeconds, goesOver } from "./clipBlend";
+import { type ClipSequence, sequenceStep, startSequence } from "./clipSequence";
 import { pickTake } from "./takeRoulette";
 import { type SubjectViewHandle } from "./subjectView";
 
@@ -156,20 +157,31 @@ export function useAnimationTransport({
     }, [animationGroups]);
 
     /**
+     * The run of clips an ability is playing one after another, or null - see `clipSequence.ts` -
+     * and what its caller wants done once the run is over, however it ends.
+     */
+    const [sequence, setSequence] = useState<ClipSequence | null>(null);
+    const sequenceDoneRef = useRef<(() => void) | null>(null);
+    const inSequence = sequence !== null;
+
+    /**
      * Repeat follows the CLIP, not the reader.
      *
      * An idle is meant to run on a loop and a death is meant to end; opening every clip looping was
      * right for one of those and wrong for the other, and the reader had to notice and correct it
      * each time. `animationNames` decides which is which - see its loop rule. Only when the clip
-     * CHANGES, so pressing the latch during a clip still holds.
+     * CHANGES, so pressing the latch during a clip still holds. A clip of a run plays once whatever
+     * its action's rule: the next one starts at its end.
      */
     useEffect(() => {
         if (animation === null) {
             return;
         }
 
-        setAnimationLoop(actionOfClip.get(animation)?.loops ?? false);
-    }, [animation, actionOfClip]);
+        setAnimationLoop(
+            inSequence ? false : (actionOfClip.get(animation)?.loops ?? false),
+        );
+    }, [animation, actionOfClip, inSequence]);
 
     /**
      * The action whose takes are being drawn at random, or null when a clip was picked by hand.
@@ -181,9 +193,19 @@ export function useAnimationTransport({
      */
     const [roulette, setRoulette] = useState<AnimationAction | null>(null);
 
+    /** Ends a run where it stands: nothing more of it plays, and its caller is told. */
+    const endSequence = useCallback((): void => {
+        const done = sequenceDoneRef.current;
+
+        sequenceDoneRef.current = null;
+        setSequence(null);
+        done?.();
+    }, []);
+
     /** Draws a take of one action and plays it. The game's own behaviour - see `takeRoulette`. */
     const playAction = useCallback(
         (action: AnimationAction): void => {
+            endSequence();
             // Only where there is something to draw from. A one-take action played from its
             // tile is just that clip, and saying "random" over it would be a claim about nothing.
             setRoulette(action.takes.length > 1 ? action : null);
@@ -191,18 +213,44 @@ export function useAnimationTransport({
             setClipStart((count) => count + 1);
             setAnimationPaused(false);
         },
-        [setAnimation],
+        [endSequence, setAnimation],
     );
 
     /** Picking a named take by hand stops the roulette - the reader asked for that recording. */
     const pickClip = useCallback(
         (clip: string): void => {
+            endSequence();
             setRoulette(null);
             setAnimation(clip);
             setClipStart((count) => count + 1);
             setAnimationPaused(false);
         },
-        [setAnimation],
+        [endSequence, setAnimation],
+    );
+
+    /**
+     * Plays clips one after another, each once, and calls `done` when the last has ended - or
+     * sooner, when the reader picks another clip or stops this one: the run is over then too.
+     */
+    const playSequence = useCallback(
+        (clips: readonly string[], done: () => void): void => {
+            endSequence();
+
+            const start = startSequence(clips);
+
+            if (start.play === null) {
+                done();
+                return;
+            }
+
+            sequenceDoneRef.current = done;
+            setSequence(start.sequence);
+            setRoulette(null);
+            setAnimation(start.play);
+            setClipStart((count) => count + 1);
+            setAnimationPaused(false);
+        },
+        [endSequence, setAnimation],
     );
 
     /**
@@ -270,6 +318,38 @@ export function useAnimationTransport({
     const playing = playhead.running;
     const atEnd =
         playhead.duration > 0 && playhead.time >= playhead.duration - 1e-4;
+
+    /**
+     * Steps a run of clips with every reading of the playhead: the next clip once the one playing
+     * has ended, and the end of the run after its last. A clip taken off the playhead ends it.
+     */
+    useEffect(() => {
+        if (sequence === null) {
+            return;
+        }
+
+        if (animation === null) {
+            endSequence();
+            return;
+        }
+
+        const step = sequenceStep(sequence, atEnd);
+
+        if (step.sequence === null) {
+            endSequence();
+            return;
+        }
+
+        if (step.sequence !== sequence) {
+            setSequence(step.sequence);
+        }
+
+        if (step.play !== null) {
+            setAnimation(step.play);
+            setClipStart((count) => count + 1);
+            setAnimationPaused(false);
+        }
+    }, [sequence, atEnd, playhead.time, animation, endSequence, setAnimation]);
 
     /** Play, resume, or replay - a media player's one button does all three. */
     const togglePlay = (): void => {
@@ -369,6 +449,8 @@ export function useAnimationTransport({
         roulette,
         playAction,
         pickClip,
+        playSequence,
+        inSequence,
         pressAction,
         pressTake,
         foldedFamilies,

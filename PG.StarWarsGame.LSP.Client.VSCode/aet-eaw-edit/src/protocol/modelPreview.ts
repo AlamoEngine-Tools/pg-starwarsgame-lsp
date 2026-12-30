@@ -343,6 +343,11 @@ export interface PreviewAbility {
     /** The clip this plays on activation, when the model ships one. Both sides are optional. */
     deployClip?: string | null;
     undeployClip?: string | null;
+    /**
+     * The clips the ability plays one after another when it is used, in that order: a troop
+     * deployment's. Absent or empty for an ability that plays no such run.
+     */
+    sequenceClips?: string[];
     /** The stats it multiplies while active. For many abilities this is all they do. */
     modifiers: PreviewAbilityModifier[];
 }

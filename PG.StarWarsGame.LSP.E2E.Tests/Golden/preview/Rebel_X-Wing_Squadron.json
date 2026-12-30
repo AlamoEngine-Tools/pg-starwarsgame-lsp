@@ -316,7 +316,8 @@
       "Name": "Lock S-Foils",
       "Description": "Locks S-Foils together to provide increased speed.  While S-Foils are locked, this unit will have reduced firepower.",
       "IconDataUri": "data:image/png;base64,<sha256=D1A4384F146288FF312608300B712F46ECF4607EEA9ADDAF52F8319D32CBD20F;bytes=1382>",
-      "ChargeUpSeconds": null
+      "ChargeUpSeconds": null,
+      "SequenceClips": []
     }
   ],
   "DeathClones": [],

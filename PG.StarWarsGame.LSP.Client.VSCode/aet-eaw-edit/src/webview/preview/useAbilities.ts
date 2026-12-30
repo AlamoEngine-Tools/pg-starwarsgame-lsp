@@ -2,8 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // The abilities: which the subject has and which the reader has switched on. What each switches is the
-// unit's rules' - see `effectGroups.ts`. One hook so the command bar, its flyouts and the combat lens
-// read one object.
+// unit's rules' - see `effectGroups.ts` - and what each starts is its type's: the effect its own record
+// names, where the game puts it (`abilityEffects.ts`), and the clips it plays. One hook so the command
+// bar, its flyouts and the combat lens read one object.
 
 import {
     useCallback,
@@ -16,12 +17,21 @@ import {
 import { type PreviewScene } from "../../protocol/modelPreview";
 import { type PreviewViewport } from "./viewport";
 import { type SubjectViewHandle } from "./subjectView";
+import { abilityEffect, effectBone } from "./abilityEffects";
 import {
     abilityOwnership,
     abilityProxies,
     abilityRows,
     clipFor,
+    loadedClip,
 } from "./abilityRows";
+import { type ParticleEffects } from "./useParticleEffects";
+
+/** The part an ability's bone is looked up on: the unit's own model. */
+const HULL_PART = "hull";
+
+/** The id of the effect an ability starts, so the one it holds is the one taken away. */
+const effectId = (type: string): string => `ability:${type}`;
 
 /** What useAbilities reads from the rest of the preview. */
 export interface AbilitiesInputs {
@@ -30,6 +40,10 @@ export interface AbilitiesInputs {
     /** The subject on screen, which holds the abilities switched on. */
     subject: SubjectViewHandle;
     viewportRef: RefObject<PreviewViewport | null>;
+    /** Plays clips one after another and says when the run is over - the transport's. */
+    playSequence: (clips: readonly string[], done: () => void) => void;
+    /** Starting an effect by name and taking it away, which are made after this hook. */
+    later: () => Pick<ParticleEffects, "playEffect" | "cancelEffect">;
 }
 
 export type Abilities = ReturnType<typeof useAbilities>;
@@ -39,6 +53,8 @@ export function useAbilities({
     setAnimation,
     subject,
     viewportRef,
+    playSequence,
+    later,
 }: AbilitiesInputs) {
     // The abilities switched on describe what is on screen now, so a new subject starts with none.
     const { activeAbilities } = subject.view;
@@ -63,6 +79,10 @@ export function useAbilities({
     /** The scene's effects, read when an ability is switched - see {@link setAbilityActive}. */
     const particlesRef = useRef(scene?.particles ?? []);
     particlesRef.current = scene?.particles ?? [];
+
+    /** Read when an ability is switched, so a new function each render makes no new switch. */
+    const laterRef = useRef(later);
+    laterRef.current = later;
 
     /**
      * Switches one ability on or off.
@@ -102,15 +122,65 @@ export function useAbilities({
             });
 
             const declared = scene?.abilities?.find((a) => a.type === type);
+            // The clips as the model holds them: the server names files - see `loadedClip`.
+            const loaded = viewportRef.current?.animation.animationNames ?? [];
+
+            // The effect its own record names, where the game puts it. One at a time, as the game
+            // keeps one: a held effect is taken away when the ability goes off, and before it is
+            // started again.
+            const effect =
+                declared === undefined ? null : abilityEffect(declared);
+
+            if (effect !== null) {
+                const { playEffect, cancelEffect } = laterRef.current();
+                const id = effectId(type);
+
+                cancelEffect(id);
+
+                if (on) {
+                    const bone = effectBone(effect, Math.random());
+
+                    playEffect(
+                        effect.once ? `${id}:${Date.now()}` : id,
+                        effect.name,
+                        bone === null ? undefined : HULL_PART,
+                        bone ?? undefined,
+                        effect.once,
+                    );
+                }
+            }
+
+            // A run of clips is USED rather than held: its key lets go when the last clip has
+            // ended, as the game takes the ability off again when a troop deployment is through.
+            // Switched off by hand before that, the run ends where it stands.
+            const run = declared?.sequenceClips ?? [];
+
+            if (run.length > 0) {
+                const clips = run.map((clip) => loadedClip(clip, loaded));
+
+                playSequence(on ? clips : [], () =>
+                    setActiveAbilities((current) => {
+                        if (!current.has(type)) {
+                            return current;
+                        }
+
+                        const next = new Set(current);
+                        next.delete(type);
+                        return next;
+                    }),
+                );
+                return;
+            }
+
             const clip = declared === undefined ? null : clipFor(declared, on);
 
             // 25 models ship a deploy and only 23 the matching undeploy, so a missing clip is ordinary:
             // the ability still switches, it simply has no animation for that direction.
             if (clip !== null) {
-                setAnimation(clip);
+                setAnimation(loadedClip(clip, loaded));
             }
         },
-        [scene, setActiveAbilities, setAnimation, viewportRef],
+        [scene, setActiveAbilities, setAnimation, viewportRef, playSequence],
     );
 
     return {

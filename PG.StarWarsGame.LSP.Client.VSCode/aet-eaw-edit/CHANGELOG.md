@@ -617,6 +617,12 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   model's `buildup` and `charged` parts stayed hidden. The ability shows the `buildup` parts for the
   `Charge_Up_Seconds` of its `Blast_Ability`, then the `charged` parts
   ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))
+- **Ability keys that started nothing or the wrong clip** - in the unit preview an ability that names an
+  effect or a bone had a live key that showed nothing, and every ability of a unit was bound to the first
+  clip of the model with `_deploy` in its name. A key starts what the game shows on the unit: the effect of
+  a self-destruct, a lure or replenished wingmen, and the five clips of a troop deployment in their order. An
+  ability that shows nothing on the unit, as concentrate fire with its effect on the target, has a disabled
+  key that says so
 - **Death clones disappearing at once** - a death clone disappeared when its animation ended. It holds its
   last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End` or fades over
   `Death_Fade_Time` ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))

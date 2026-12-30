@@ -265,3 +265,22 @@ describe("effectNeeds", () => {
         });
     });
 });
+
+describe("the effects a scene's abilities start", () => {
+    // An ability's effect is started by its key, after the unit is on screen: asked for only then,
+    // it is a wait between the press and the effect.
+    it("lists the effect an ability puts on the unit, and none it puts on its target", () => {
+        const names = sceneEffectNames({
+            abilities: [
+                { type: "LURE", particleEffect: "Lure_Ability_Particle" },
+                {
+                    type: "CONCENTRATE_FIRE",
+                    particleEffect: "Home_One_Target_Particles",
+                },
+                { type: "TURBO", particleEffect: null },
+            ],
+        });
+
+        assert.deepEqual(names, ["Lure_Ability_Particle"]);
+    });
+});

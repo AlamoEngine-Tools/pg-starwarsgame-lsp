@@ -3,8 +3,10 @@
 
 // What a unit can DO, and what switching it on shows.
 //
-// An ability is a row you can activate: its bound particle proxies come on and its deploy clip
-// plays; switching it off plays the undeploy, when the model ships one.
+// An ability is a row to activate: its bound particle proxies come on, the clips it plays in the
+// game play, and the effect its own record names starts where the game puts it. Which clips and
+// which effect is the ability's TYPE's to say, never the record's alone - see `abilityEffects.ts`
+// and the server's table of the clips each ability plays.
 //
 // Holding a proxy off is the same mechanism as any other hidden effect, deliberately - the emission
 // gate resolves `emitting && root.visible` at one point of use, so a held burst does NOT burn its
@@ -17,6 +19,11 @@ import type {
     PreviewAbility,
     PreviewParticle,
 } from "../../protocol/modelPreview";
+import {
+    type AbilityEffect,
+    abilityEffect,
+    effectOnTarget,
+} from "./abilityEffects";
 import { groupsSwitchedBy, inGroup } from "./effectGroups";
 import { blastTouches, isBlast } from "./blastStages";
 import { isCloak } from "./cloakWrites";
@@ -63,6 +70,10 @@ export interface AbilityRow {
     modifiers: readonly { stat: string; factor: number }[];
     deployClip: string | null;
     undeployClip: string | null;
+    /** The clips it plays one after another when it is used: a troop deployment's. */
+    sequenceClips: readonly string[];
+    /** The effect using it shows on the unit, or null where it shows none there. */
+    effect: AbilityEffect | null;
     /**
      * Whether activating this would change anything VISIBLE, and so whether it gets a switch.
      *
@@ -224,9 +235,32 @@ export function clipFor(
     //
     // Only an `.ala` comes off, rather than everything after the last dot: nothing guarantees a mod
     // writes the extension at all, and a name that merely contains a dot must survive intact.
-    const stem = declared.replace(/\.ala$/i, "").trim();
+    const stem = clipStem(declared);
 
     return stem === "" ? null : stem;
+}
+
+/** A clip's name without the extension its file has: what the mixer holds it under. */
+function clipStem(named: string): string {
+    return named.replace(/\.ala$/i, "").trim();
+}
+
+/**
+ * The loaded clip a named one is.
+ *
+ * The server names a FILE, as its catalogue lists it. The model's clips are held under their stems
+ * as the conversion wrote them, and the player takes a clip by exactly that name: asked for by its
+ * file name, a clip of a run was refused and the run ended on the spot. Two writers spell the two
+ * names, so the letter case is not compared either.
+ *
+ * A name no loaded clip answers to stays its stem - also while no clip is loaded yet, so a model
+ * still arriving plays it when its clips do.
+ */
+export function loadedClip(named: string, loaded: readonly string[]): string {
+    const stem = clipStem(named);
+    const wanted = stem.toLowerCase();
+
+    return loaded.find((clip) => clip.toLowerCase() === wanted) ?? stem;
 }
 
 /** A row per declared ability, in document order. */
@@ -238,15 +272,20 @@ export function abilityRows(
         const proxyCount = proxies.get(ability.type)?.length ?? 0;
         const deployClip = ability.deployClip ?? null;
         const undeployClip = ability.undeployClip ?? null;
+        const sequenceClips = ability.sequenceClips ?? [];
+        const effect = abilityEffect(ability);
 
+        // What a press SHOWS on this model. A bone or an effect in the record is not that: the
+        // record of a troop deployment lists the bones its troopers hang on, and concentrate
+        // fire names an effect the game puts on the target.
         const drivesSomething =
             proxyCount > 0 ||
             deployClip !== null ||
+            sequenceClips.length > 0 ||
             revealsShield(ability.type) ||
             revealsStealth(ability.type) ||
             blastCharge(ability) !== null ||
-            (ability.ownerAttachmentBone ?? "") !== "" ||
-            (ability.particleEffect ?? "") !== "";
+            effect !== null;
 
         const definition = (ability.guiName ?? "").trim();
 
@@ -265,7 +304,13 @@ export function abilityRows(
                     ? null
                     : ability.iconDataUri!,
             definition: definition === "" ? null : definition,
-            detail: detailOf(ability, proxyCount, deployClip, undeployClip),
+            detail: detailOf(
+                ability,
+                proxyCount,
+                deployClip,
+                undeployClip,
+                sequenceClips.length,
+            ),
             guiName: (ability.guiName ?? "") === "" ? null : ability.guiName!,
             rechargeSeconds: ability.rechargeSeconds ?? null,
             expirationSeconds: ability.expirationSeconds ?? null,
@@ -281,10 +326,14 @@ export function abilityRows(
             proxyCount,
             deployClip,
             undeployClip,
+            sequenceClips,
+            effect,
             drivesSomething,
             title: drivesSomething
                 ? l10n.t("Show what {0} drives on this model", ability.type)
-                : l10n.t("{0} - no effect on this model", ability.type),
+                : effectOnTarget(ability)
+                  ? l10n.t("{0} - the effect is on the target", ability.type)
+                  : l10n.t("{0} - no effect on this model", ability.type),
         };
     });
 }
@@ -294,6 +343,7 @@ function detailOf(
     proxyCount: number,
     deployClip: string | null,
     undeployClip: string | null,
+    sequenceLength: number,
 ): string {
     const parts: string[] = [];
 
@@ -331,6 +381,10 @@ function detailOf(
                 ? l10n.t("deploy only")
                 : l10n.t("deploy and undeploy"),
         );
+    }
+
+    if (sequenceLength > 0) {
+        parts.push(l10n.t("{0} animations in a row", sequenceLength));
     }
 
     // What a stat-only ability actually does. Written as the game writes it - `speed x0.8` - so a
@@ -448,6 +502,13 @@ export function abilityFacts(row: AbilityRow): [string, string][] {
         ],
         [l10n.t("Deploy animation"), row.deployClip],
         [l10n.t("Undeploy animation"), row.undeployClip],
+        // Named, each one: which clips play, and in which order, is what a reader checks.
+        [
+            l10n.t("Animations"),
+            row.sequenceClips.length === 0
+                ? null
+                : row.sequenceClips.join(", "),
+        ],
         // As the game writes them - `speed x0.8` - so a reader can match the line against the XML
         // without translating it first.
         [

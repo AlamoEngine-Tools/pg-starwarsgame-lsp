@@ -22,6 +22,8 @@ import { type TurretSweep } from "./deathClone";
 /** What useSubjectSync reads from the rest of the preview. */
 export interface SubjectSyncInputs {
     animation: string | null;
+    /** A run of clips is playing one after another: its next clip starts off the playhead. */
+    clipRun: boolean;
     customColour: string | null;
     destroyed: ReadonlySet<string>;
     draggableTurrets: TurretHandle[];
@@ -49,6 +51,7 @@ export interface SubjectSyncInputs {
 
 export function useSubjectSync({
     animation,
+    clipRun,
     customColour,
     destroyed,
     draggableTurrets,
@@ -237,10 +240,12 @@ export function useSubjectSync({
      *
      * A timer rather than a hook into the render loop: the scrubber only has to look continuous to
      * a person, and 20 a second does that for a tenth of the re-renders 60 would cost. It runs only
-     * in Animation mode, so the other lenses pay nothing for a control they do not show.
+     * in Animation mode, so the other lenses pay nothing for a control they do not show - and while
+     * a run of clips plays, in whichever lens: an ability's key starts one in Gameplay, and with no
+     * playhead read there the run stood on its first clip for good.
      */
     useEffect(() => {
-        if (mode !== "animation" || animation === null) {
+        if ((mode !== "animation" && !clipRun) || animation === null) {
             setOverlay(null);
             return;
         }
@@ -259,7 +264,15 @@ export function useSubjectSync({
         }, 50);
 
         return () => clearInterval(tick);
-    }, [mode, animation, scrubbingRef, setOverlay, setPlayhead, viewportRef]);
+    }, [
+        mode,
+        animation,
+        clipRun,
+        scrubbingRef,
+        setOverlay,
+        setPlayhead,
+        viewportRef,
+    ]);
 
     return {};
 }

@@ -71,6 +71,73 @@ public sealed class AbilitySectionBuilderTest
         Assert.Empty(problems);
     }
 
+    private const string FourAbilities = """
+                                         <Unit_Abilities_Data>
+                                             <Unit_Ability>
+                                                 <Type>TURBO</Type>
+                                             </Unit_Ability>
+                                             <Unit_Ability>
+                                                 <Type>SPOILER_LOCK</Type>
+                                             </Unit_Ability>
+                                             <Unit_Ability>
+                                                 <Type>DEPLOY_TROOPERS</Type>
+                                                 <Owner_Attachment_Bone>B_Trooper_00, B_Trooper_01</Owner_Attachment_Bone>
+                                             </Unit_Ability>
+                                             <Unit_Ability>
+                                                 <Type>SELF_DESTRUCT</Type>
+                                                 <Particle_Effect>Overheat</Particle_Effect>
+                                             </Unit_Ability>
+                                         </Unit_Abilities_Data>
+                                         """;
+
+    /// <summary>
+    ///     A model's deploy clips are not every ability's. Measured in the game: the S-foil lock and the
+    ///     deploy ability play them, a troop deployment plays them around its own three, and no other
+    ///     ability plays a clip of the model's deployment at all.
+    /// </summary>
+    [Fact]
+    public void Abilities_GiveEachAbilityTheClipsItPlays_AndNoOtherTheModelsDeployClips()
+    {
+        var abilities = new AbilitySectionBuilder(TestCatalogues.English).Abilities(Unit(FourAbilities), [],
+        [
+            "unit_idle_00", "unit_deploy_00", "unit_deployed_die_00", "unit_rope_drop_00", "unit_rope_lift_00",
+            "unit_troopdrop_00", "unit_undeploy_00"
+        ], []);
+
+        var turbo = abilities[0];
+        Assert.Null(turbo.DeployClip);
+        Assert.Null(turbo.UndeployClip);
+        Assert.Empty(turbo.SequenceClips);
+
+        var lockFoils = abilities[1];
+        Assert.Equal("unit_deploy_00", lockFoils.DeployClip);
+        Assert.Equal("unit_undeploy_00", lockFoils.UndeployClip);
+        Assert.Empty(lockFoils.SequenceClips);
+
+        var troopers = abilities[2];
+        Assert.Null(troopers.DeployClip);
+        Assert.Null(troopers.UndeployClip);
+        Assert.Equal(
+            ["unit_deploy_00", "unit_rope_drop_00", "unit_troopdrop_00", "unit_rope_lift_00", "unit_undeploy_00"],
+            troopers.SequenceClips);
+
+        var selfDestruct = abilities[3];
+        Assert.Null(selfDestruct.DeployClip);
+        Assert.Empty(selfDestruct.SequenceClips);
+    }
+
+    /// <summary>A troop deployment plays the clips its model brings, in the game's order, and skips the others.</summary>
+    [Fact]
+    public void Abilities_PlayOnlyTheTroopDeploymentClipsTheModelBrings()
+    {
+        var abilities = new AbilitySectionBuilder(TestCatalogues.English).Abilities(Unit(FourAbilities), [],
+            ["unit_troopdrop_01", "unit_troopdrop_00", "unit_rope_lift_00", "unit_deploy"], []);
+
+        // The first take of a type, and no clip the game's own file names do not build: one without a take.
+        Assert.Equal(["unit_troopdrop_00", "unit_rope_lift_00"], abilities[2].SequenceClips);
+        Assert.Null(abilities[1].DeployClip);
+    }
+
     /// <summary>The prefix table binds <c>PTE_</c> to TURBO; a <c>PRS_</c> proxy on a unit with no MISSILE_SHIELD is reported.</summary>
     [Fact]
     public void Abilities_BindTheParticlesWhosePrefixNamesThem_AndNoticeTheOrphans()

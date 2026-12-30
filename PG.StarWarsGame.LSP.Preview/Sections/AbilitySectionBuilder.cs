@@ -71,12 +71,15 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                 EngineNumber.ReadFloat(ability.Tag("Recharge_Seconds")),
                 EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")),
                 bound.For(ability.Type),
-                animations.FirstOrDefault(IsDeploy),
-                animations.FirstOrDefault(IsUndeploy),
+                AbilityClips.DeployOf(ability.Type, animations),
+                AbilityClips.UndeployOf(ability.Type, animations),
                 Modifiers(ability),
                 ChargeUpSeconds: ability.Type.Equals(BlastType, StringComparison.OrdinalIgnoreCase)
                     ? BlastCharge(effective)
-                    : null);
+                    : null)
+            {
+                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations)
+            };
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation
             // KEYS and an icon NAME, none of which the client can do anything with. What it wants is
@@ -149,19 +152,5 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         return UnitCloaks.Of(effective, element) is { } cloak
             ? new PreviewCloak(PreviewTagReader.Colour(cloak.Colour), cloak.TransitionSeconds)
             : null;
-    }
-
-    /// <summary>
-    ///     An <c>_undeploy</c> clip. Tested BEFORE the deploy one, because `undeploy` contains
-    ///     `deploy` and a naive check claims the same file for both.
-    /// </summary>
-    private static bool IsUndeploy(string name)
-    {
-        return name.Contains("_undeploy", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsDeploy(string name)
-    {
-        return !IsUndeploy(name) && name.Contains("_deploy", StringComparison.OrdinalIgnoreCase);
     }
 }

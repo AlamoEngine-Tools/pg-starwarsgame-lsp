@@ -331,6 +331,8 @@ function ModelPreview(): React.JSX.Element {
         setAnimation,
         subject,
         viewportRef,
+        playSequence: player.playSequence,
+        later: () => particles,
     });
     const { activeAbilities, setActiveAbilities, abilityProxyIds } =
         abilityState;
@@ -773,6 +775,7 @@ function ModelPreview(): React.JSX.Element {
 
     useSubjectSync({
         animation,
+        clipRun: player.inSequence,
         customColour,
         destroyed,
         draggableTurrets,

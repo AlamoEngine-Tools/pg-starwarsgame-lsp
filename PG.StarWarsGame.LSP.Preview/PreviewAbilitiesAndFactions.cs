@@ -80,7 +80,14 @@ public sealed record PreviewAbility(
     string? Name = null,
     string? Description = null,
     string? IconDataUri = null,
-    float? ChargeUpSeconds = null);
+    float? ChargeUpSeconds = null)
+{
+    /// <summary>
+    ///     The clips the ability plays one after another when it is used, in that order: a troop
+    ///     deployment's. Empty for an ability that plays no such run of clips.
+    /// </summary>
+    public IReadOnlyList<string> SequenceClips { get; init; } = [];
+}
 
 /// <summary>A faction's colours, for the colourisation controls.</summary>
 /// <param name="Color">Team tint, applied to <c>Colorization</c> and <c>FC_</c>-prefixed meshes.</param>
