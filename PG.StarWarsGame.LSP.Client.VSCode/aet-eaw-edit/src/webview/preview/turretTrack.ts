@@ -135,10 +135,11 @@ export function knobPoint(
 /**
  * How big a handle should be on this turret.
  *
- * Around the turret it turns: just outside the farthest thing its bone carries, so a track sits
- * round its turret however large the hull is. It was a fraction of the whole model, which swallowed
- * the turrets of a capital ship: measured on a mod's Star Destroyer, turrets reaching 15 units from
- * their bone on a hull 1,232 units across had tracks 74 units out.
+ * Around the turret it turns: just outside the farthest thing its bone carries that the model shows
+ * - see {@link turretReach} - so a track sits round its turret however large the hull is. It was a
+ * fraction of the whole model, which swallowed the turrets of a capital ship: measured on a mod's
+ * Star Destroyer, turrets reaching 15 units from their bone on a hull 1,232 units across had tracks
+ * 74 units out.
  *
  * A turret bone that carries no geometry has only the hull to go by, and there the fraction of the
  * model stands, clamped at the bottom so a very small subject still leaves a knob big enough to
@@ -156,8 +157,14 @@ export function trackRadius(modelSpan: number, turretReach: number): number {
     return Math.max(modelSpan * TRACK_SPAN_FRACTION, MIN_TRACK_RADIUS);
 }
 
-/** How far outside the turret's farthest corner its track runs. */
-const TRACK_REACH_MARGIN = 1.25;
+/**
+ * How far outside the turret's farthest corner its track runs.
+ *
+ * A tenth, judged on the AT-AT, whose turret bone sits at the back of its head: at a quarter the
+ * knob stood a quarter of the head's length off the gun tips, at a tenth just clear of them. The
+ * reach is a box's corner, which already lies outside a round turret.
+ */
+const TRACK_REACH_MARGIN = 1.1;
 
 /** A box by its two corners, in the space of the bone that carries it. */
 export interface ReachBox {
@@ -184,6 +191,30 @@ export function reachOf(boxes: readonly ReachBox[]): number {
     }
 
     return reach;
+}
+
+/** One piece of what a turret bone carries: its box, and whether the model file shows it. */
+export interface ReachPiece {
+    box: ReachBox;
+    shown: boolean;
+}
+
+/**
+ * How far a turret reaches from its bone: the reach of the pieces the model file shows.
+ *
+ * A turret bone carries more than the turret that is drawn. Measured on the AT-AT: the head reaches
+ * 21 units from its bone, and the muzzle flashes, on bones the file hides until a firing clip shows
+ * them, reach 30. Counted with the rest they put the track at twice the gun tips.
+ *
+ * Every piece for a turret whose file shows none of them: it ships switched off, and what shows it
+ * later is still that geometry.
+ */
+export function turretReach(pieces: readonly ReachPiece[]): number {
+    const shown = pieces.filter((piece) => piece.shown);
+
+    return reachOf(
+        (shown.length > 0 ? shown : pieces).map((piece) => piece.box),
+    );
 }
 
 const TRACK_SPAN_FRACTION = 0.06;

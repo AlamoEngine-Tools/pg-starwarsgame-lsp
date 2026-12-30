@@ -22,14 +22,18 @@ import {
     fireConeSurface,
 } from "./fireArc";
 import {
-    reachOf,
     trackRadius,
     trackSegments,
     stopTicks,
     knobPoint,
+    turretReach,
 } from "./turretTrack";
 import { sweepAngles } from "./deathClone";
 import { isOverlay, isShadowVolume } from "./modelBounds";
+import { shownByFile } from "./boneVisibility";
+import { type LoadedPart } from "./loadedPart";
+import { type MaterialExtras, resolveMaterial } from "./materials";
+import { ownBoneOf } from "./skinBone";
 import { type ViewportContext } from "./viewportContext";
 import { type CaptureShot } from "./viewportTypes";
 
@@ -248,6 +252,60 @@ function restKey(partId: string, bone: string): string {
     return `${partId}/${bone.toLowerCase()}`;
 }
 
+/** One piece of what a turret bone carries. */
+interface TurretPiece {
+    mesh: THREE.Mesh;
+    /** In the turret bone's own space. */
+    box: THREE.Box3;
+    /** Whether the model file shows the mesh while the model stands in its base pose. */
+    shown: boolean;
+}
+
+/** A part with its bone nodes as a set, for finding the bone a mesh hangs on. */
+interface PartBones {
+    part: LoadedPart;
+    bones: ReadonlySet<THREE.Object3D>;
+}
+
+/** A shadow volume of the file, or the mesh the shadow pass draws for one. Neither is the model's shape. */
+function isShadowGeometry(mesh: THREE.Mesh): boolean {
+    return isShadowVolume(mesh) || mesh.userData.aetShadowVolume === true;
+}
+
+/**
+ * Whether the model file shows a mesh while the model stands in its base pose: not switched off in the
+ * file, not a collision hull, and on a bone the file shows.
+ *
+ * A muzzle flash fails the last. Its mesh is an ordinary one on a bone the file hides, and a firing
+ * clip shows it for a few frames: measured on the AT-AT, two of them reach 30 units from the turret
+ * bone where the head reaches 21.
+ *
+ * The file's answer and not what is drawn at this moment, so the size of a track does not depend on
+ * the detail level that is selected, nor on whether a clip had started when the handle was built.
+ */
+function shownByItsFile(
+    mesh: THREE.Mesh,
+    parts: ReadonlyMap<THREE.Object3D, PartBones>,
+): boolean {
+    const extras = (mesh.userData.alamo ?? {}) as MaterialExtras;
+
+    if (extras.alamoHidden === true || resolveMaterial(extras).hidden) {
+        return false;
+    }
+
+    // The mesh's part is the nearest part root above it: a hardpoint's model hangs inside the hull's
+    // tree, and its bones are its own.
+    for (let at: THREE.Object3D | null = mesh; at !== null; at = at.parent) {
+        const owner = parts.get(at);
+
+        if (owner !== undefined) {
+            return shownByFile(ownBoneOf(mesh, owner.part, owner.bones));
+        }
+    }
+
+    return true;
+}
+
 /** One axis of one handle: its track, its stops, its knob, and the range it was built for. */
 interface TurretHandleParts {
     /**
@@ -422,12 +480,10 @@ export class TurretRig {
     private shownTurrets: ReadonlySet<string> = new Set();
     /**
      * What each handled turret is drawn as, in its traverse bone's own space: every piece, and the mesh
-     * that draws it so a piece on a level not shown is left out. See {@link shapeOf}.
+     * that draws it so a piece on a level not shown is left out, and whether the model file shows it.
+     * See {@link shapeOf}.
      */
-    private readonly turretShapes = new Map<
-        string,
-        { mesh: THREE.Mesh; box: THREE.Box3 }[]
-    >();
+    private readonly turretShapes = new Map<string, TurretPiece[]>();
     /** True while a still capture without annotations is being drawn. See {@link stageForCapture}. */
     private handlesHiddenForCapture = false;
     private turretDrag: {
@@ -973,6 +1029,7 @@ export class TurretRig {
         // In the model's own units, as the tracks are: the span is measured in the world.
         const span =
             this.context.cameraRig.modelSpan() / this.context.modelScale;
+        const parts = this.partBones();
 
         for (const handle of handles) {
             if (this.turretHandleNodes.has(handle.id)) {
@@ -995,12 +1052,11 @@ export class TurretRig {
                 continue;
             }
 
-            // One radius for both tracks, measured round the bone that carries the whole turret.
-            const shape = this.shapeOf(yawBone);
-            const radius = trackRadius(
-                span,
-                reachOf(shape.map((piece) => piece.box)),
-            );
+            // One radius for both tracks, measured round the bone that carries the whole turret: by
+            // the pieces its model file shows, so a muzzle flash that is off until a shot is fired
+            // does not push the track out.
+            const shape = this.shapeOf(yawBone, parts);
+            const radius = trackRadius(span, turretReach(shape));
 
             this.turretHandleNodes.set(handle.id, {
                 yaw: this.buildTurretHandle(handle, "yaw", yawBone, radius),
@@ -1675,7 +1731,11 @@ export class TurretRig {
      *
      * In the bone's space because the turret moves with the bone: the box turns when the turret does,
      * with one transform per hover instead of a walk over the vertices. Overlays - the handles, the
-     * arcs - and shadow volumes are left out, the shadow being larger than the turret it belongs to.
+     * arcs - and shadow volumes are left out, with the meshes the shadow pass draws for them: the
+     * shadow is larger than the turret it belongs to.
+     *
+     * Each piece says whether the model file shows it, which is what a track is sized by. See
+     * {@link shownByItsFile}.
      *
      * The matrices are brought up to date over the whole tree the bone is in, not only the model
      * root's: a turret model that arrived before its hull is held out of the scene until the hull
@@ -1683,7 +1743,8 @@ export class TurretRig {
      */
     private shapeOf(
         bone: THREE.Object3D,
-    ): { mesh: THREE.Mesh; box: THREE.Box3 }[] {
+        parts: ReadonlyMap<THREE.Object3D, PartBones>,
+    ): TurretPiece[] {
         let top = bone;
         while (top.parent !== null) {
             top = top.parent;
@@ -1691,8 +1752,9 @@ export class TurretRig {
         top.updateMatrixWorld(true);
 
         const toBone = bone.matrixWorld.clone().invert();
+        const meshToBone = new THREE.Matrix4();
         const carried = new Set<THREE.Object3D>();
-        const pieces: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
+        const pieces: TurretPiece[] = [];
 
         bone.traverse((node) => carried.add(node));
 
@@ -1704,7 +1766,7 @@ export class TurretRig {
             if (
                 node instanceof THREE.Mesh &&
                 !(node instanceof THREE.SkinnedMesh) &&
-                !isShadowVolume(node)
+                !isShadowGeometry(node)
             ) {
                 if (node.geometry.boundingBox === null) {
                     node.geometry.computeBoundingBox();
@@ -1715,10 +1777,17 @@ export class TurretRig {
                 if (local !== null && !local.isEmpty()) {
                     pieces.push({
                         mesh: node,
+                        // Brought over in one step: a box turned twice is the box of a box, and
+                        // larger than the mesh in it.
                         box: local
                             .clone()
-                            .applyMatrix4(node.matrixWorld)
-                            .applyMatrix4(toBone),
+                            .applyMatrix4(
+                                meshToBone.multiplyMatrices(
+                                    toBone,
+                                    node.matrixWorld,
+                                ),
+                            ),
+                        shown: shownByItsFile(node, parts),
                     });
                 }
             }
@@ -1735,7 +1804,10 @@ export class TurretRig {
         // Over the same tree, for the same reason: a turret model waiting for its hull carries its
         // own skinned turret, which is not under the model root yet.
         top.traverse((node) => {
-            if (!(node instanceof THREE.SkinnedMesh) || isShadowVolume(node)) {
+            if (
+                !(node instanceof THREE.SkinnedMesh) ||
+                isShadowGeometry(node)
+            ) {
                 return;
             }
 
@@ -1779,11 +1851,25 @@ export class TurretRig {
             }
 
             if (!box.isEmpty()) {
-                pieces.push({ mesh: node, box });
+                pieces.push({
+                    mesh: node,
+                    box,
+                    shown: shownByItsFile(node, parts),
+                });
             }
         });
 
         return pieces;
+    }
+
+    /** Every part with its bone nodes, by the part's root. Built once for a round of handles. */
+    private partBones(): ReadonlyMap<THREE.Object3D, PartBones> {
+        return new Map(
+            [...this.context.parts.values()].map((part) => [
+                part.root,
+                { part, bones: new Set(part.bonesByIndex.values()) },
+            ]),
+        );
     }
 
     /**

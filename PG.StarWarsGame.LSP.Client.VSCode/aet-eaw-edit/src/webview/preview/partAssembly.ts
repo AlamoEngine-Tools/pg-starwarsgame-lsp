@@ -17,7 +17,7 @@ import { alamoBoneName, alamoNodeName } from "./skeleton";
 import { type MaterialExtras, resolveMaterial } from "./materials";
 import { clipsSay, poseSays, shownByFile } from "./boneVisibility";
 import { runningClips } from "./clipEnd";
-import { skinVisibilityBone } from "./skinBone";
+import { ownBoneOf } from "./skinBone";
 import {
     type RowFacts,
     castsShadow,
@@ -36,32 +36,6 @@ import { type AddPartOptions } from "./viewportTypes";
 import { type ViewportContext } from "./viewportContext";
 import { type ParsedModel, partOf } from "./parsedModel";
 import { type MessageText } from "../../shared/messageText";
-
-/**
- * The bone whose track speaks for a mesh: for a skinned mesh the bone of `skinVisibilityBone`, else
- * the nearest of the part's bone nodes above it. Undefined for a mesh on no bone of the part.
- */
-function ownBoneOf(
-    mesh: THREE.Mesh,
-    part: LoadedPart,
-    boneNodes: ReadonlySet<THREE.Object3D>,
-): THREE.Object3D | undefined {
-    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh === true) {
-        return skinVisibilityBone(mesh, part.root, part.bonesByIndex.get(0));
-    }
-
-    for (let at = mesh.parent; at !== null; at = at.parent) {
-        if (boneNodes.has(at)) {
-            return at;
-        }
-
-        if (at === part.root) {
-            break;
-        }
-    }
-
-    return undefined;
-}
 
 /**
  * Releases GPU memory for a subtree; the renderer does not do it on removal.

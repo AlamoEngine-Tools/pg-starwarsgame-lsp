@@ -88,6 +88,7 @@ function hoverRig(
     modelScale = 1,
 ): {
     rig: TurretRig;
+    part: LoadedPart;
     mounts: Map<string, THREE.Object3D>;
     handles: TurretHandle[];
     camera: THREE.PerspectiveCamera;
@@ -128,22 +129,18 @@ function hoverRig(
         setPointerCapture: () => undefined,
         style: { cursor: "" },
     };
+    const part: LoadedPart = {
+        id: "p",
+        root,
+        bones,
+        bonesByIndex: new Map(),
+        subjectId: "subject",
+    };
     const context = standInContext({
         camera,
         canvas,
         modelRoot: root,
-        parts: new Map([
-            [
-                "p",
-                {
-                    id: "p",
-                    root,
-                    bones,
-                    bonesByIndex: new Map(),
-                    subjectId: "subject",
-                },
-            ],
-        ]),
+        parts: new Map([["p", part]]),
         cameraRig: { modelSpan: () => 10 },
         levels: { drawn: () => true },
         animation: { active: { restPose: new Map() } },
@@ -155,7 +152,7 @@ function hoverRig(
         id: `weapon:${turret.name}`,
         turretBone: turret.name,
     }));
-    return { rig, mounts, handles, camera, canvas };
+    return { rig, part, mounts, handles, camera, canvas };
 }
 
 /** A pointer at canvas pixel (x, y). */
@@ -182,6 +179,21 @@ function knobPixel(
     });
     const at = knob!.getWorldPosition(new THREE.Vector3()).project(camera);
     return { x: (at.x * 0.5 + 0.5) * 100, y: (-at.y * 0.5 + 0.5) * 100 };
+}
+
+/** How far a handle's yaw knob stands from its turret, in the world. */
+function knobOut(mount: THREE.Object3D): number {
+    mount.updateMatrixWorld(true);
+    let knob: THREE.Object3D | undefined;
+    anchorsUnder(mount)[0].traverse((node) => {
+        if (node instanceof THREE.Mesh && knob === undefined) {
+            knob = node;
+        }
+    });
+
+    return knob!
+        .getWorldPosition(new THREE.Vector3())
+        .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
 }
 
 describe("TurretRig", () => {
@@ -688,25 +700,88 @@ describe("TurretRig", () => {
                 modelScale,
             );
             rig.setTurretHandles(handles, new Set([handles[0].id]));
-            const mount = mounts.get("Turret")!;
-            mount.updateMatrixWorld(true);
-            let knob: THREE.Object3D | undefined;
-            anchorsUnder(mount)[0].traverse((node) => {
-                if (node instanceof THREE.Mesh && knob === undefined) {
-                    knob = node;
-                }
-            });
-
-            const out = knob!
-                .getWorldPosition(new THREE.Vector3())
-                .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
+            const out = knobOut(mounts.get("Turret")!);
 
             assert.ok(
-                Math.abs(out - 1.25 * Math.sqrt(12) * modelScale) < 1e-6,
+                Math.abs(out - 1.1 * Math.sqrt(12) * modelScale) < 1e-6,
                 `the knob is ${out} from its turret`,
             );
         });
     }
+
+    // Measured on the AT-AT: the head its turret bone carries reaches 21 units, and the muzzle
+    // flashes, ordinary meshes on bones the model file hides, reach 30. Sized by the flashes, the
+    // track stood at twice the gun tips.
+    it("sizes a turret's handles by the pieces the model file shows", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const bone = mount.children[0];
+        const muzzle = new THREE.Object3D();
+        muzzle.userData.alamoBoneHidden = true;
+        muzzle.position.set(20, 0, 0);
+        muzzle.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        bone.add(muzzle);
+        part.bonesByIndex.set(1, bone).set(2, muzzle);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
+
+    // The model's span is 10 here, so a turret taken for one that carries nothing would get the
+    // floor of 6.
+    it("sizes a turret whose file shows none of its pieces by all of them", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        mount.children[0].children[0].userData.alamo = { alamoHidden: true };
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
+
+    // The shadow pass hangs its own mesh beside each shadow volume, with none of the file's marks
+    // on it: an extruded silhouette, larger than the turret it belongs to.
+    it("leaves the shadow pass's meshes out of a turret's size", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const helper = new THREE.Mesh(
+            new THREE.BoxGeometry(4, 4, 4),
+            new THREE.MeshBasicMaterial(),
+        );
+        helper.userData.aetShadowVolume = true;
+        helper.position.set(30, 0, 0);
+        mount.children[0].add(helper);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
 
     it("shows a grab cursor over a knob, grabbing while it is dragged, and none elsewhere", () => {
         const { rig, mounts, handles, camera, canvas } = hoverRig([

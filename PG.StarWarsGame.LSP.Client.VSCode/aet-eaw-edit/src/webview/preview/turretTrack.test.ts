@@ -14,6 +14,7 @@ import {
     trackPoints,
     trackRadius,
     trackSegments,
+    turretReach,
 } from "./turretTrack";
 
 function close(actual: number, expected: number, what: string): void {
@@ -156,10 +157,11 @@ describe("knobPoint", () => {
 describe("trackRadius", () => {
     // Around the turret it turns. Measured on a mod's Star Destroyer: its turrets reach 15 units
     // from their bone on a hull 1,232 units across, and a track sized from the hull stood 74 units
-    // out, five turrets wide.
+    // out, five turrets wide. A tenth outside the reach: at a quarter the AT-AT's knob stood a
+    // quarter of its head's length off the gun tips.
     it("sits just outside what the turret carries, whatever the size of the hull", () => {
-        close(trackRadius(1232, 16), 20, "a turret on a 1,232-unit hull");
-        close(trackRadius(40, 16), 20, "the same turret on a 40-unit hull");
+        close(trackRadius(1232, 16), 17.6, "a turret on a 1,232-unit hull");
+        close(trackRadius(40, 16), 17.6, "the same turret on a 40-unit hull");
     });
 
     // A turret bone with no geometry of its own: the hull is all there is to size it against.
@@ -203,5 +205,46 @@ describe("reachOf", () => {
 
     it("is nothing for a turret that carries nothing", () => {
         assert.equal(reachOf([]), 0);
+    });
+});
+
+describe("turretReach", () => {
+    const head = {
+        min: { x: -1.8, y: -8.3, z: -6.4 },
+        max: { x: 18.4, y: 8.3, z: 5 },
+    };
+    const flash = {
+        min: { x: 16.5, y: -1.1, z: -8.5 },
+        max: { x: 28.4, y: 6.9, z: -0.6 },
+    };
+
+    // Measured on the AT-AT: the head its turret bone carries reaches 21 units, and its muzzle
+    // flashes, on bones the model file hides, reach 30. Sized by the flashes, the track stood at
+    // twice the gun tips.
+    it("is how far the pieces the model file shows reach, whatever else the bone carries", () => {
+        close(
+            turretReach([
+                { box: head, shown: true },
+                { box: flash, shown: false },
+            ]),
+            reachOf([head]),
+            "a head with a hidden muzzle flash in front of it",
+        );
+    });
+
+    // A turret the file keeps switched off until something shows it still has a size of its own.
+    it("counts every piece of a turret whose file shows none of them", () => {
+        close(
+            turretReach([
+                { box: head, shown: false },
+                { box: flash, shown: false },
+            ]),
+            reachOf([head, flash]),
+            "a turret that ships hidden",
+        );
+    });
+
+    it("is nothing for a turret that carries nothing", () => {
+        assert.equal(turretReach([]), 0);
     });
 });

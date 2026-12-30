@@ -879,8 +879,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
   for each particle, no longer for each pixel
 - **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
-  stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
-  arrived before its hull was also measured as that turret alone, which sized its fire arcs
+  stood far outside the turrets of a large ship. They are drawn just outside the turret as the model shows
+  it, without parts it keeps switched off such as a muzzle flash. A model whose turret arrived before its
+  hull was also measured as that turret alone, which sized its fire arcs
 - **Effect cut off as it is switched off** - an effect that an ability's end, a change of the damage level or
   an animation hides vanished in one frame. It stops emitting and stays drawn until its particles have
   finished
