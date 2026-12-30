@@ -109,10 +109,11 @@ export function DockContent({
                 />
             )}
 
-            {/* Bulk switches over the same systems the tree lists one by one - not a
-                            second tree. Each row reads its state back OUT of those systems, so a
-                            group goes half-lit the moment one of its members is switched off in the
-                            tree, and there is only ever one answer to "is this effect playing".
+            {/* The same systems the tree lists one by one, by the group that switches them.
+                            A group's row reads its state back OUT of those systems, so it goes
+                            half-lit the moment one of its effects is switched off in the tree, and
+                            there is only ever one answer to "is this effect playing". Unfolded, a
+                            group lists its effects, each the tree's own row a second time.
 
                             One row per MEANING. There used to be two groupers - one over the gates
                             the model assigns, one over whole system names - and they listed the
@@ -122,9 +123,16 @@ export function DockContent({
                             `FAMILIES` in `particleScene.ts` for how a meaning is recognised. */}
             {mode === "model" && groups.length > 0 && (
                 <EffectGroupsSection
+                    anchor={anchor}
+                    detailsRow={detailsRow}
                     groups={groups}
-                    shownSystems={tree.shownSystems}
+                    openInspector={inspection.openInspector}
+                    selected={selected}
+                    setAnchor={setAnchor}
+                    setSelected={setSelected}
                     toggleGroup={toggleGroup}
+                    tree={tree}
+                    treeItems={treeItems}
                 />
             )}
 

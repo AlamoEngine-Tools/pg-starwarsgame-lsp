@@ -47,7 +47,8 @@ export function TreeRow({
     children,
 }: {
     id: string;
-    kind: TreeKind;
+    /** What the row is, or null for a row that is no part of the model: a group of rows has no picture. */
+    kind: TreeKind | null;
     name: string;
     depth: number;
     /** It has rows below it; a leaf keeps its twisty's place unseen, so the names line up. */
@@ -87,12 +88,14 @@ export function TreeRow({
             >
                 <Icon name={expanded ? "expanded" : "collapsed"} size={13} />
             </span>
-            <span
-                className={`row-kind kind-${kind}`}
-                title={TREE_KIND_LABELS[kind]}
-            >
-                <Icon name={TREE_KIND_ICONS[kind]} size={13} />
-            </span>
+            {kind !== null && (
+                <span
+                    className={`row-kind kind-${kind}`}
+                    title={TREE_KIND_LABELS[kind]}
+                >
+                    <Icon name={TREE_KIND_ICONS[kind]} size={13} />
+                </span>
+            )}
             <span className="tree-name">{name}</span>
             {children}
         </li>

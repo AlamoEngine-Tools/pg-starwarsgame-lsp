@@ -68,6 +68,7 @@ const touched: SubjectView = {
     boneFilter: "HP_",
     boneFilterMode: "regex",
     collapsed: new Set(["Root"]),
+    openEffectGroups: new Set(["family:engines"]),
     emitters: ["Smoke"],
     hiddenEmitters: new Set([0]),
     hiddenWeapons: new Set(["HP_Laser_01"]),
@@ -173,6 +174,15 @@ describe("the subject on screen", () => {
         });
 
         assert.equal(next.mode, "gameplay");
+    });
+
+    it("keeps the unfolded effect groups through a refresh", () => {
+        const next = subjectViewReducer(touched, {
+            type: "sceneArrived",
+            arrival: arrival({ scene: first, refresh: true }),
+        });
+
+        assert.deepEqual(next.openEffectGroups, new Set(["family:engines"]));
     });
 
     it("changes one value, and nothing when it is the same", () => {

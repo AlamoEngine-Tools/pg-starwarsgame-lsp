@@ -41,6 +41,8 @@ export interface SubjectView {
     boneFilterMode: SearchMode;
     /** Tree rows folded shut. */
     collapsed: ReadonlySet<string>;
+    /** The groups unfolded in the Effect groups tree. A new subject opens with all of them folded. */
+    openEffectGroups: ReadonlySet<string>;
     /** Emitter names in file order. Names repeat, so the index is the identity, not the name. */
     emitters: string[];
     hiddenEmitters: ReadonlySet<number>;
@@ -120,6 +122,7 @@ export function freshSubjectView(): SubjectView {
         boneFilter: "",
         boneFilterMode: "text",
         collapsed: new Set(),
+        openEffectGroups: new Set(),
         emitters: [],
         hiddenEmitters: new Set(),
         hiddenWeapons: new Set(),
@@ -160,6 +163,10 @@ function sceneArrived(state: SubjectView, arrival: SceneArrival): SubjectView {
             },
             arrival.refresh,
         ),
+        // A re-read of the subject on screen folds nothing the reader unfolded.
+        openEffectGroups: arrival.refresh
+            ? state.openEffectGroups
+            : fresh.openEffectGroups,
         // The faction the reader last picked, if THIS subject has one by that name: reviewing a
         // roster survives opening the next unit, and falls away quietly where it does not apply.
         faction: scene.factions.some((f) => f.name === arrival.faction)

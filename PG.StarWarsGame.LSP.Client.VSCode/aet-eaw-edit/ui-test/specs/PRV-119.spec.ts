@@ -1,12 +1,12 @@
 // PRV-119: an effect shown a second time plays from its first frame, as it does the first time. Showing a
 // system only resumed it: one of finite bursts that had finished drew nothing more, whatever its row's eye
-// and its group's box said, and a running one came back in the middle of its run. And a group's box writes
+// and its group's eye said, and a running one came back in the middle of its run. And a group's eye writes
 // the reader's word on its rows as a row's own eye does, only where it disagrees with the model: a press on
 // and off left every row of the group set by hand, where no rule of the unit could switch it any more.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
-import { modelShown, openUnit } from "./unitPreview.js";
+import { effectGroups, modelShown, openUnit, pressGroupEye } from "./unitPreview.js";
 
 // The interdictor's gravity well: off until its ability runs, and seconds in building up.
 const WELL = "pgw_grav_well";
@@ -33,29 +33,6 @@ async function pressEye(name: string): Promise<void> {
         if (row === undefined) throw new Error(`No row ${name}`);
         row.querySelector<HTMLButtonElement>(".row-eye")!.click();
     }, name);
-}
-
-/** The labels of the effect groups. Run inside the preview. */
-async function groups(): Promise<string[]> {
-    return browser.execute(() =>
-        [...document.querySelectorAll("label.field-label")]
-            .filter((row) => row.querySelector("input[type=checkbox]") !== null && row.querySelector(".section-count") !== null)
-            .map((row) => [...row.childNodes].filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").trim()).join("")),
-    );
-}
-
-/** Presses an effect group's box, by the group's label. Run inside the preview. */
-async function pressGroup(label: string): Promise<void> {
-    await browser.execute((label: string) => {
-        for (const row of document.querySelectorAll("label.field-label")) {
-            const text = [...row.childNodes].filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").trim()).join("");
-            if (text === label) {
-                row.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
-                return;
-            }
-        }
-        throw new Error(`No group ${label}`);
-    }, label);
 }
 
 /** How many rows the reader's word stands on. Run inside the preview. */
@@ -104,13 +81,13 @@ describe("PRV-119", () => {
         await inNewestWebview(async () => {
             await modelShown();
             expect(await setByHand()).toBe(0);
-            const labels = await groups();
+            const labels = (await effectGroups()).map((group) => group.label);
             expect(labels).toContain("Engines");
 
             for (const label of labels) {
-                await pressGroup(label);
+                await pressGroupEye(label);
                 expect(await setByHand()).toBeGreaterThan(0);
-                await pressGroup(label);
+                await pressGroupEye(label);
                 expect(await setByHand()).toBe(0);
             }
         });

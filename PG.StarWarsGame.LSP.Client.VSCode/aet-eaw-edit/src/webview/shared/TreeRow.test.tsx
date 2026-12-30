@@ -51,4 +51,14 @@ describe("TreeRow", () => {
             /<span class="tree-name">HP_Weapon_00<\/span><button type="button">eye<\/button><\/li>/,
         );
     });
+
+    it("draws no kind's picture on a row that is a group of rows, and no box for one", () => {
+        const html = row({ kind: null, name: "Engines" });
+
+        assert.doesNotMatch(html, /row-kind/);
+        assert.match(
+            html,
+            /<\/span><span class="tree-name">Engines<\/span><\/li>/,
+        );
+    });
 });

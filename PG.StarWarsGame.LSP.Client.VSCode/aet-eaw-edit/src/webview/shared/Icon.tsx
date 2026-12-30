@@ -67,6 +67,7 @@ import {
     IconEye,
     IconEyeClosed,
     IconEyeDotted,
+    IconEyeMinus,
     IconFile,
     IconFileCode,
     IconFilter,
@@ -431,6 +432,9 @@ const ICONS = {
     visible: IconEye,
     inherited: IconEyeDotted,
     hidden: IconEyeClosed,
+    // A group's eye while only some of its effects play: the dash of a box that is neither ticked
+    // nor empty, on the eye its rows wear.
+    visibleSome: IconEyeMinus,
     details: IconInfoCircle,
     warning: IconAlertTriangle,
     error: IconCircleX,
