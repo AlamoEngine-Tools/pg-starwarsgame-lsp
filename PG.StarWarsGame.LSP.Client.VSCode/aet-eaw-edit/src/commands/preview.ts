@@ -319,4 +319,13 @@ export function register(
             },
         ),
     );
+
+    // Select All in the model tree of the preview in front. A command with its default key in the
+    // manifest rather than a key the preview reads, so Keyboard Shortcuts lists and changes it.
+    context.subscriptions.push(
+        vscode.commands.registerCommand(
+            "aet-eaw-edit.lsp.modelTreeSelectAll",
+            () => ModelPreviewPanel.selectAll(),
+        ),
+    );
 }

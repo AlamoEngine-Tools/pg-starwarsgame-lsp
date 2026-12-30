@@ -63,6 +63,7 @@ import { useParticleTransport } from "./preview/useParticleTransport";
 import { useCombatLens } from "./preview/useCombatLens";
 import { usePreviewAssets } from "./preview/usePreviewAssets";
 import { usePreviewSelection } from "./preview/usePreviewSelection";
+import { useSelectAll } from "./preview/useSelectAll";
 import { useViewportLifetime } from "./preview/useViewportLifetime";
 import { useGameShadow } from "./preview/useGameShadow";
 import { type TreeItem } from "./preview/previewTree";
@@ -376,6 +377,15 @@ function ModelPreview(): React.JSX.Element {
     });
     const { collapsed, setCollapsed, foldedRef, boneFilter, boneFilterMode } =
         tree;
+
+    // The editor's Select All, on the rows the tree lists while the Model lens is in front.
+    useSelectAll({
+        treeListed: mode === "model" && treeItems.length > 0,
+        rows: tree.treeRows,
+        anchor,
+        setSelected,
+        setAnchor,
+    });
 
     const shadow = useGameShadow({
         viewportRef,

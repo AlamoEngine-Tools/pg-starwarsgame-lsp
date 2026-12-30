@@ -15,6 +15,7 @@ import {
     namesToCopy,
     selectionAfterClick,
     selectionAfterDrag,
+    selectionOfAll,
     toggleSelected,
     toggleTargets,
     type TreeItem,
@@ -819,5 +820,38 @@ describe("namesToCopy", () => {
             namesToCopy(rows, new Set([ids[1]]), ids[1]).selection,
             null,
         );
+    });
+});
+
+/** Select All takes the rows as drawn, as a click with Shift does. */
+describe("selectionOfAll", () => {
+    const rows = visibleTreeRows(buildTree(ITEMS), new Set());
+    const ids = rows.map((row) => row.node.id);
+
+    it("selects every row the tree draws", () => {
+        assert.deepEqual([...selectionOfAll(rows, null).selected], ids);
+    });
+
+    it("leaves the rows under a folded one out, since they are not drawn", () => {
+        const folded = visibleTreeRows(buildTree(ITEMS), new Set([ids[0]]));
+
+        assert.ok(folded.length < rows.length);
+        assert.deepEqual(
+            [...selectionOfAll(folded, null).selected],
+            folded.map((row) => row.node.id),
+        );
+    });
+
+    it("keeps the anchor where it is on a drawn row, and puts it on the first row otherwise", () => {
+        assert.equal(selectionOfAll(rows, ids[2]).anchor, ids[2]);
+        assert.equal(selectionOfAll(rows, "gone").anchor, ids[0]);
+        assert.equal(selectionOfAll(rows, null).anchor, ids[0]);
+    });
+
+    it("selects nothing in a tree that draws no row", () => {
+        const none = selectionOfAll([], "gone");
+
+        assert.equal(none.selected.size, 0);
+        assert.equal(none.anchor, null);
     });
 });
