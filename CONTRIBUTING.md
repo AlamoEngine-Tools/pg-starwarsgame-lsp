@@ -92,7 +92,8 @@ The project board follows linked pull requests, so the links are part of the wor
 
 **One board, one status per issue.** The project board
 [EaWEdit - PG.StarWarsGame.LSP](https://github.com/orgs/AlamoEngine-Tools/projects/4) holds every
-open issue.
+open issue. Pull requests are never added to it: a pull request shows through the issues it
+links, and `scripts/board-sync.js` archives any pull request item it finds.
 
 - **Status** - where an issue stands: New, In Triage, Backlog, Planned, In Progress, In Review, Done
 - **Milestone** - the release that ships it, set from Planned on; an issue without a release has none
