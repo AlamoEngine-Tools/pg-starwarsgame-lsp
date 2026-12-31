@@ -1052,11 +1052,20 @@ export class TurretRig {
                 continue;
             }
 
-            // One radius for both tracks, measured round the bone that carries the whole turret: by
-            // the pieces its model file shows, so a muzzle flash that is off until a shot is fired
-            // does not push the track out.
+            // Each track round what its own bone carries, by the pieces the model file shows, so a
+            // muzzle flash that is off until a shot is fired does not push it out. The traverse
+            // bone carries the whole turret. A barrel bone carries less and stands elsewhere:
+            // measured on the T4B tank, at the gun tip, 23 units from the turret bone, where a
+            // track of the traverse track's size put the elevation knob 28 units past the muzzle.
             const shape = this.shapeOf(yawBone, parts);
             const radius = trackRadius(span, turretReach(shape));
+            const pitchRadius =
+                pitchBone === yawBone
+                    ? radius
+                    : trackRadius(
+                          span,
+                          turretReach(this.shapeOf(pitchBone, parts)),
+                      );
 
             this.turretHandleNodes.set(handle.id, {
                 yaw: this.buildTurretHandle(handle, "yaw", yawBone, radius),
@@ -1067,7 +1076,7 @@ export class TurretRig {
                     handle,
                     "pitch",
                     pitchBone,
-                    radius,
+                    pitchRadius,
                     pitchBone === yawBone,
                 ),
             });

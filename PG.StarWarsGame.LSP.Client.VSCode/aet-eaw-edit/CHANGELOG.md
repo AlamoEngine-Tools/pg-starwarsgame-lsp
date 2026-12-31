@@ -882,9 +882,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
   for each particle, no longer for each pixel
 - **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
-  stood far outside the turrets of a large ship. They are drawn just outside the turret as the model shows
-  it, without parts it keeps switched off such as a muzzle flash. A model whose turret arrived before its
-  hull was also measured as that turret alone, which sized its fire arcs
+  stood far outside the turrets of a large ship. Each track is drawn just outside what its bone carries as
+  the model shows it, without parts it keeps switched off such as a muzzle flash. A model whose turret
+  arrived before its hull was also measured as that turret alone, which sized its fire arcs
 - **Skinned model opening off-centre** - the preview's camera aimed beside a model whose hull is skinned, so
   a tall one such as the AT-AT opened cut off at the top of the view. The camera frames the model where its
   bones stand it

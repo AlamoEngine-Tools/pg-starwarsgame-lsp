@@ -758,6 +758,48 @@ describe("TurretRig", () => {
         );
     });
 
+    // Measured on the T4B tank: its barrel bone stands at the gun tip, 23 units from the turret
+    // bone, and carries 11 units of its own. With the traverse track's size of 28 the elevation
+    // knob floated 28 units past the muzzle.
+    it("sizes the elevation track by what the barrel bone carries, where the model has one", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const turret = mounts.get("Turret")!.children[0];
+        const barrel = new THREE.Object3D();
+        barrel.name = "Barrel";
+        barrel.position.set(10, 0, 0);
+        barrel.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        turret.add(barrel);
+        part.bones.set("barrel", barrel);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(
+            [{ ...handles[0], barrelBone: "Barrel" }],
+            new Set([handles[0].id]),
+        );
+        turret.updateMatrixWorld(true);
+        let knob: THREE.Object3D | undefined;
+        anchorsUnder(turret)[0].traverse((node) => {
+            if (node instanceof THREE.Mesh && knob === undefined) {
+                knob = node;
+            }
+        });
+        const out = knob!
+            .getWorldPosition(new THREE.Vector3())
+            .distanceTo(barrel.getWorldPosition(new THREE.Vector3()));
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the elevation knob is ${out} from the barrel bone`,
+        );
+    });
+
     // The shadow pass hangs its own mesh beside each shadow volume, with none of the file's marks
     // on it: an extruded silhouette, larger than the turret it belongs to.
     it("leaves the shadow pass's meshes out of a turret's size", () => {
