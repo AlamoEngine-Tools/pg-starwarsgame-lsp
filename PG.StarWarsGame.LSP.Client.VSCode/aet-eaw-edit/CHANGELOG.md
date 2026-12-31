@@ -209,7 +209,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   All, and Keyboard Shortcuts changes it. A field that is being typed into keeps the command for its own text
 - **Effect groups as a tree** - the Effect groups section of the model preview lists a group as a row that
   folds open to its effects. The group's eye switches all of them and its count reads how many play. An
-  effect's row has the eye, the selection and the details of its row in the model tree
+  effect's row has two lines, its name and the bone it is on, and the eye, the selection and the details of
+  its row in the model tree
 - **Search in the effect groups** - the Effect groups section has the search of the other lists. A pattern
   lists the groups it finds an effect of, unfolded to those effects: by the effect's name, by its bone, or
   by the group's label for all of that group

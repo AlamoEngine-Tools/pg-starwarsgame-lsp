@@ -1430,18 +1430,57 @@ export const Shell = styled.div`
         margin-right: calc(var(--icon-size-18) + var(--space-4));
     }
 
-    /* The bone an effect's row stands under in the model tree. Six effects of one group carry one
-       name, and this is what tells them apart. A description beside a label, as the editor's own
-       trees draw one: it gives way before the name does, so a narrow dock shows the name alone and
-       the row's tooltip has both. */
+    /* An effect's row has two lines: its name, and under it the bone its row stands under in the
+       model tree. Six effects of one group carry one name, and the bone is what tells them apart.
+       On one line the dock's default width cut the name and left the bone no room at all.
 
-    .effect-row .tree-detail {
-        flex: 0 100 auto;
+       A grid. The name shares its line with the eye and the details button; the bone's line runs
+       on under them to the row's edge, because a bone's name is often the longer of the two:
+       measured on the AT-AT, where a bone line that stopped at the buttons cut the damage level
+       its rows differ by. The twisty and the picture stand in the middle of both lines. The row's
+       tooltip still has both in full. */
+
+    .effect-tree .tree-row.effect-row {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        row-gap: 0;
+    }
+
+    .effect-row > .twisty {
+        grid-column: 1;
+        grid-row: 1 / 3;
+    }
+
+    .effect-row > .row-kind {
+        grid-column: 2;
+        grid-row: 1 / 3;
+    }
+
+    .effect-row > .tree-name {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .effect-row > .tree-detail {
+        grid-column: 3 / 6;
+        grid-row: 2;
         min-width: 0;
-        margin-left: var(--space-6);
         overflow: hidden;
         text-overflow: ellipsis;
+        font-size: var(--font-size-smaller);
         color: var(--colour-muted);
+    }
+
+    .effect-row > .row-eye {
+        grid-column: 4;
+        grid-row: 1;
+    }
+
+    .effect-row > .row-details {
+        grid-column: 5;
+        grid-row: 1;
     }
 
     /* The flyout a card's or an ability's info pill opens beside the dock. Shared with the story

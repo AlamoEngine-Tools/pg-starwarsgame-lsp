@@ -3,6 +3,8 @@
 // in the model tree: pressing it switches that one effect, and the group's eye and count say what plays.
 // A group's row carries the picture of a group, and while only some of its effects play its eye is one of its
 // own: half open, not the dotted eye a row in the tree wears for a state it inherits.
+// An effect's row has two lines, its name and under it the bone it rides: on one line the dock's default width
+// cut the name and left the bone no room.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -54,6 +56,43 @@ async function eyeGlyph(label: string): Promise<string> {
     }, label);
 }
 
+/** How the first effect's row is laid out, in pixels of the page. Run inside the preview. */
+async function rowLayout(): Promise<{
+    nameLeft: number;
+    nameBottom: number;
+    boneLeft: number;
+    boneTop: number;
+    boneWidth: number;
+    boneRight: number;
+    boneCut: boolean;
+    rowHeight: number;
+    groupHeight: number;
+    eyeLeft: number;
+    eyeOffTheName: number;
+}> {
+    return browser.execute(() => {
+        const row = document.querySelector(".effect-tree .effect-row")!;
+        const box = row.getBoundingClientRect();
+        const name = row.querySelector(".tree-name")!.getBoundingClientRect();
+        const detail = row.querySelector<HTMLElement>(".tree-detail")!;
+        const bone = detail.getBoundingClientRect();
+        const eye = row.querySelector(".row-eye")!.getBoundingClientRect();
+        return {
+            nameLeft: name.left,
+            nameBottom: name.bottom,
+            boneLeft: bone.left,
+            boneTop: bone.top,
+            boneWidth: bone.width,
+            boneRight: bone.right,
+            boneCut: detail.scrollWidth > detail.clientWidth,
+            rowHeight: box.height,
+            groupHeight: document.querySelector(".effect-tree .effect-group")!.getBoundingClientRect().height,
+            eyeLeft: eye.left,
+            eyeOffTheName: Math.abs((eye.top + eye.bottom) / 2 - (name.top + name.bottom) / 2),
+        };
+    });
+}
+
 describe("PRV-131", () => {
     before(async () => {
         await serverReady();
@@ -67,7 +106,7 @@ describe("PRV-131", () => {
             const folded = { groups: await effectGroups(), effects: await effectRows(), pictures: await groupPictures() };
 
             await foldGroup("Engines");
-            const open = { group: await group("Engines"), effects: await effectRows() };
+            const open = { group: await group("Engines"), effects: await effectRows(), layout: await rowLayout() };
 
             // One effect off by its own eye: the group says some play, and the model tree's row is the one switched.
             await pressEffectEye(0);
@@ -127,6 +166,16 @@ describe("PRV-131", () => {
         ]);
         // A narrow dock cuts the name and has no room for the bone: the row's tooltip says both.
         expect(read.open.effects[0].title.split("\n").slice(0, 2)).toEqual(["pe_tartanengine_sml", "Bone - engines_small"]);
+        // Two lines: the bone stands under the name, from the same edge, whole at the dock's default width.
+        expect(read.open.layout.boneTop).toBeGreaterThanOrEqual(read.open.layout.nameBottom - 1);
+        expect(Math.abs(read.open.layout.boneLeft - read.open.layout.nameLeft)).toBeLessThan(1);
+        expect(read.open.layout.boneWidth).toBeGreaterThan(0);
+        expect(read.open.layout.boneCut).toBe(false);
+        expect(read.open.layout.rowHeight).toBeGreaterThan(read.open.layout.groupHeight + 8);
+        // The eye and the details button stand on the name's line, and the bone's line runs on under them:
+        // a bone's name is often longer than its effect's.
+        expect(read.open.layout.eyeOffTheName).toBeLessThan(3);
+        expect(read.open.layout.boneRight).toBeGreaterThan(read.open.layout.eyeLeft);
 
         expect(read.one.group).toEqual({ label: "Engines", count: "1 of 2", eye: "some", open: true });
         expect(read.one.effects.map((effect) => effect.eye)).toEqual(["hidden", "shown"]);

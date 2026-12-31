@@ -166,8 +166,8 @@ export function EffectGroupsSection({
                                 (selected.has(item.id) ? " selected" : "") +
                                 (item.gatedOff ? " hidden-bone" : "")
                             }
-                            // The whole of the row, since a narrow dock cuts the name
-                            // and has no room for the bone beside it at all.
+                            // The whole of the row: a narrow dock cuts a long name or a
+                            // long bone, each on its own line.
                             title={[
                                 item.name,
                                 entry.bone === ""
