@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Preview.Abilities;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.LSP.Xml.Validation;
@@ -81,6 +82,7 @@ public sealed class AbilitySectionBuilderTest
                                              </Unit_Ability>
                                              <Unit_Ability>
                                                  <Type>DEPLOY_TROOPERS</Type>
+                                                 <Spawned_Object_Type>Trooper_Company</Spawned_Object_Type>
                                                  <Owner_Attachment_Bone>B_Trooper_00, B_Trooper_01</Owner_Attachment_Bone>
                                              </Unit_Ability>
                                              <Unit_Ability>
@@ -136,6 +138,39 @@ public sealed class AbilitySectionBuilderTest
         // The first take of a type, and no clip the game's own file names do not build: one without a take.
         Assert.Equal(["unit_troopdrop_00", "unit_rope_lift_00"], abilities[2].SequenceClips);
         Assert.Null(abilities[1].DeployClip);
+    }
+
+    /// <summary>
+    ///     A troop deployment drops until every unit of the spawned company is out: one trooper for each
+    ///     listed bone the carrier's model has, each drop. Measured in the game. The carrier plays its
+    ///     troop drop clip once for each drop.
+    /// </summary>
+    [Theory]
+    [InlineData(9, "B_Trooper_00,B_Trooper_01", 5)]
+    [InlineData(4, "B_Trooper_00,B_Trooper_01", 2)]
+    [InlineData(1, "B_Trooper_00,B_Trooper_01", 1)]
+    // The model lacks one of the two listed bones: one trooper a drop.
+    [InlineData(9, "b_trooper_01", 9)]
+    // A spawned type with no units, and a model with none of the listed bones: one drop, as before.
+    [InlineData(0, "B_Trooper_00,B_Trooper_01", 1)]
+    [InlineData(9, "", 1)]
+    public void Abilities_RepeatTheTroopDropUntilTheCompanyIsOut(int units, string modelBones, int drops)
+    {
+        var bones = modelBones.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var troops = new TroopDropSource(
+            type => type == "Trooper_Company" ? units : 0,
+            bone => bones.Contains(bone, StringComparer.OrdinalIgnoreCase));
+
+        var abilities = new AbilitySectionBuilder(TestCatalogues.English).Abilities(Unit(FourAbilities), [],
+            ["unit_deploy_00", "unit_rope_drop_00", "unit_troopdrop_00", "unit_rope_lift_00", "unit_undeploy_00"],
+            [], troops: troops);
+
+        string[] expected =
+        [
+            "unit_deploy_00", "unit_rope_drop_00", .. Enumerable.Repeat("unit_troopdrop_00", drops),
+            "unit_rope_lift_00", "unit_undeploy_00"
+        ];
+        Assert.Equal(expected, abilities[2].SequenceClips);
     }
 
     /// <summary>The prefix table binds <c>PTE_</c> to TURBO; a <c>PRS_</c> proxy on a unit with no MISSILE_SHIELD is reported.</summary>

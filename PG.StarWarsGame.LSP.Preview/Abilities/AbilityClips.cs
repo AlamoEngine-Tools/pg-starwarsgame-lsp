@@ -6,6 +6,12 @@ using PG.StarWarsGame.LSP.Core.Assets;
 namespace PG.StarWarsGame.LSP.Preview.Abilities;
 
 /// <summary>
+///     What the number of a troop deployment's drops is read from: how many units the company or
+///     squadron of a type has, and whether the carrier's model has a bone.
+/// </summary>
+public sealed record TroopDropSource(Func<string, int> UnitsOf, Func<string, bool> HasBone);
+
+/// <summary>
 ///     The clips an ability plays on the unit that has it, out of the clips the unit's model brings.
 /// </summary>
 /// <remarks>
@@ -17,9 +23,11 @@ namespace PG.StarWarsGame.LSP.Preview.Abilities;
 ///         clip - Turbo switches the same engine effects as the S-foil lock and plays none.
 ///     </para>
 ///     <para>
-///         A troop deployment runs five clips on the carrier, each once and each after the one before:
-///         the deploy, the ropes coming down, the troop drop, the ropes going up, the undeploy. The
-///         troopers hang on the bones the ability lists and are other objects, with a clip of their own.
+///         A troop deployment runs five clips on the carrier, each after the one before: the deploy,
+///         the ropes coming down, the troop drop, the ropes going up, the undeploy. The troopers hang
+///         on the bones the ability lists and are other objects, with a clip of their own. The troop
+///         drop runs once for each drop: a drop puts one trooper on each listed bone the model has,
+///         and the game drops again until every unit of the spawned company is out.
 ///     </para>
 ///     <para>
 ///         A clip counts only under a name the game builds for the model: its type and a take number.
@@ -31,6 +39,7 @@ public static class AbilityClips
     private const string Deploy = "DEPLOY";
     private const string Undeploy = "UNDEPLOY";
     private const string TroopDeployment = "DEPLOY_TROOPERS";
+    private const string TroopDrop = "TROOPDROP";
 
     /// <summary>The abilities that play the deploy clip going on and the undeploy clip going off.</summary>
     private static readonly HashSet<string> Deploying = new(StringComparer.OrdinalIgnoreCase)
@@ -39,7 +48,7 @@ public static class AbilityClips
     };
 
     /// <summary>The clip types of a troop deployment, in the order the carrier plays them.</summary>
-    private static readonly string[] TroopDeploymentTypes = [Deploy, "ROPE_DROP", "TROOPDROP", "ROPE_LIFT", Undeploy];
+    private static readonly string[] TroopDeploymentTypes = [Deploy, "ROPE_DROP", TroopDrop, "ROPE_LIFT", Undeploy];
 
     /// <summary>The clip the ability plays when it goes on, or null where it plays none or the model has none.</summary>
     public static string? DeployOf(string abilityType, IReadOnlyList<string> clips)
@@ -55,14 +64,35 @@ public static class AbilityClips
 
     /// <summary>
     ///     The clips the ability plays one after another when it is used: a troop deployment's, those of
-    ///     them the model brings. Empty for every other ability.
+    ///     them the model brings, the troop drop once for each of <paramref name="troopDrops" />. Empty
+    ///     for every other ability.
     /// </summary>
-    public static IReadOnlyList<string> SequenceOf(string abilityType, IReadOnlyList<string> clips)
+    public static IReadOnlyList<string> SequenceOf(string abilityType, IReadOnlyList<string> clips,
+        int troopDrops = 1)
     {
         if (!abilityType.Trim().Equals(TroopDeployment, StringComparison.OrdinalIgnoreCase))
             return [];
 
-        return [.. TroopDeploymentTypes.Select(type => FirstTake(clips, type)).OfType<string>()];
+        return
+        [
+            .. TroopDeploymentTypes
+                .SelectMany(type => Enumerable.Repeat(FirstTake(clips, type),
+                    type == TroopDrop ? Math.Max(1, troopDrops) : 1))
+                .OfType<string>()
+        ];
+    }
+
+    /// <summary>
+    ///     How often a troop deployment drops: until <paramref name="units" /> troopers are out, with
+    ///     <paramref name="bones" /> of them a drop.
+    /// </summary>
+    /// <remarks>
+    ///     Once where either is nothing. What the game does with a spawned type of no units, or with a
+    ///     model that has none of the listed bones, is not measured.
+    /// </remarks>
+    public static int TroopDrops(int units, int bones)
+    {
+        return units <= 0 || bones <= 0 ? 1 : (units + bones - 1) / bones;
     }
 
     /// <summary>The lowest take of one clip type among <paramref name="clips" />, or null where there is none.</summary>

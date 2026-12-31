@@ -43,7 +43,8 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         IReadOnlyList<string> animations,
         List<PreviewProblem> problems,
         IIconLookup? icons = null,
-        ILocalisationIndex? localisation = null)
+        ILocalisationIndex? localisation = null,
+        TroopDropSource? troops = null)
     {
         var declared = UnitAbilityReader.Read(effective.FragmentOf(EncyclopediaTags.UnitAbilitiesData));
 
@@ -78,7 +79,7 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                     ? BlastCharge(effective)
                     : null)
             {
-                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations)
+                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, troops))
             };
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation
@@ -96,6 +97,25 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         }
 
         return abilities;
+    }
+
+    /// <summary>
+    ///     How often the ability's troop deployment drops: the units of its <c>Spawned_Object_Type</c>
+    ///     over the bones of its <c>Owner_Attachment_Bone</c> list the model has. See
+    ///     <see cref="AbilityClips.TroopDrops" />.
+    /// </summary>
+    private static int TroopDrops(UnitAbility ability, TroopDropSource? troops)
+    {
+        if (troops is null)
+            return 1;
+
+        var spawned = ability.Tag("Spawned_Object_Type")?.Trim();
+        var units = string.IsNullOrEmpty(spawned) ? 0 : troops.UnitsOf(spawned);
+        var bones = (ability.Tag("Owner_Attachment_Bone") ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Count(troops.HasBone);
+
+        return AbilityClips.TroopDrops(units, bones);
     }
 
     /// <summary>
