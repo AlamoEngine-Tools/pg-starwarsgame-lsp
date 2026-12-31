@@ -2,7 +2,9 @@
 // deployment plays its five clips on the carrier, one after another, the troop drop once for each drop the
 // game makes until the spawned company is out, and lets its key go at the end. An
 // ability whose own record names an effect starts that effect where the game puts it: a self-destruct on
-// the bone it lists. An ability whose effect goes on its target has nothing to show on the unit, and its
+// the bone it lists. A self-destruct counts down: the model's light turns red until the countdown ends, its
+// own clip runs so that it ends then, and the unit dies. An ability whose effect goes on its target has
+// nothing to show on the unit, and its
 // key is disabled with that reason. A model's deploy clips were every ability's before, and an effect or a
 // bone alone made a key live that started nothing.
 import { browser, expect } from "@wdio/globals";
@@ -19,12 +21,37 @@ async function keyOf(type: string) {
     return key;
 }
 
+type Playing = { name: string; time: number; length: number } | null;
+
 /** The clip on the playhead and how far it has run, or null for none. Run inside the preview. */
-async function clipPlaying(): Promise<{ name: string; time: number } | null> {
+async function clipPlaying(): Promise<Playing> {
     return browser.execute(() => {
         const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
         const action = v.animation.active.action ?? null;
-        return action === null ? null : { name: action.getClip().name as string, time: action.time as number };
+        return action === null
+            ? null
+            : {
+                  name: action.getClip().name as string,
+                  time: action.time as number,
+                  length: action.getClip().duration as number,
+              };
+    });
+}
+
+/** The light the unit's model is drawn with, as red, green and blue factors. Run inside the preview. */
+async function lightScale(): Promise<number[]> {
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        const look = v.animation.lookOf("subject");
+        return [look.r, look.g, look.b].map((part: number) => Math.round(part * 100) / 100);
+    });
+}
+
+/** Whether each part of the unit is drawn: a destroyed unit's parts are taken away. Run inside the preview. */
+async function partsDrawn(): Promise<boolean[]> {
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        return [...v.turret.context.parts.values()].map((part: any) => part.root.visible as boolean);
     });
 }
 
@@ -92,7 +119,7 @@ describe("PRV-132", () => {
         ]);
     });
 
-    it("starts a self-destruct's effect on the bone the ability lists, and takes it away again", async () => {
+    it("counts a self-destruct down: its effect on the listed bone, the light turning red, the death at the end", async () => {
         await openUnit("MZ8_Pulse_Cannon_Tank");
         const read = await inNewestWebview(async () => {
             await modelShown();
@@ -100,6 +127,7 @@ describe("PRV-132", () => {
             await pause(1_000);
             const key = await keyOf("SELF_DESTRUCT");
             const before = await startedEffects();
+            const plain = { light: await lightScale(), parts: await partsDrawn() };
 
             await pressAbility(key.label);
             let on: { id: string; bone: string | null; part: string | null }[] = [];
@@ -109,21 +137,69 @@ describe("PRV-132", () => {
             });
             const clip = await clipPlaying();
 
-            await pressAbility(key.label);
-            await browser.waitUntil(async () => (await startedEffects()).length === 0, {
-                timeout: 10_000,
-                timeoutMsg: "The self-destruct's effect stayed after the ability went off",
+            // The tank counts two seconds down. Under way, its light is between its own and full red.
+            await pause(700);
+            const mid = await lightScale();
+
+            // At the countdown's end the unit dies and the key lets go.
+            await browser.waitUntil(async () => !(await keyOf("SELF_DESTRUCT")).pressed, {
+                timeout: 15_000,
+                timeoutMsg: "The self-destruct's key stayed pressed after its countdown",
             });
-            return { key, before, on, clip };
+            await pause(300);
+            const after = { parts: await partsDrawn(), effects: await startedEffects() };
+            return { key, before, plain, on, clip, mid, after };
         });
         await closeAll();
 
         console.log("PRV-132 self-destruct: " + JSON.stringify(read));
         expect(read.key.disabled).toBe(false);
         expect(read.before).toEqual([]);
+        expect(read.plain.light).toEqual([1, 1, 1]);
         expect(read.on).toEqual([{ id: "ability:SELF_DESTRUCT", bone: "b_overheat_00", part: "hull" }]);
         // The tank's deploy clip is its deployment's, not this ability's.
         expect(read.clip === null || !/deploy/i.test(read.clip.name)).toBe(true);
+        // On its way from (1, 1, 1) to (3, 0, 0): more red, less green and blue.
+        expect(read.mid[0]).toBeGreaterThan(1.2);
+        expect(read.mid[1]).toBeLessThan(0.9);
+        expect(read.mid[2]).toBeLessThan(0.9);
+        // Destroyed: the unit's own parts are taken off the stage, and what the key held with them.
+        expect(read.plain.parts.length).toBeGreaterThan(0);
+        expect(read.plain.parts).not.toContain(false);
+        expect(read.after.parts).not.toContain(true);
+        expect(read.after.effects).toEqual([]);
+    });
+
+    it("runs a self-destruct's own clip so that it ends with the countdown", async () => {
+        await openUnit("TIE_Crawler");
+        const read = await inNewestWebview(async () => {
+            await modelShown();
+            await press('button.rotary-pos[title^="Gameplay"]');
+            await pause(1_000);
+            const key = await keyOf("SELF_DESTRUCT");
+            if (key.disabled) {
+                return { key, clip: null as Playing };
+            }
+
+            await pressAbility(key.label);
+            const seen: { clip: Playing } = { clip: null };
+            await browser.waitUntil(
+                async () => {
+                    seen.clip = await clipPlaying();
+                    return seen.clip !== null && /self_destruct/i.test(seen.clip.name);
+                },
+                { timeout: 10_000, timeoutMsg: "The self-destruct's clip did not come onto the playhead" },
+            );
+            return { key, clip: seen.clip };
+        });
+        await closeAll();
+
+        console.log("PRV-132 self-destruct clip: " + JSON.stringify(read));
+        // The crawler's ability names no effect: the countdown is what it shows.
+        expect(read.key.disabled).toBe(false);
+        expect(read.clip).not.toBeNull();
+        // Two seconds of countdown: the clip starts two seconds before its end, or at its start if shorter.
+        expect(read.clip!.time).toBeGreaterThanOrEqual(Math.max(0, read.clip!.length - 2) - 0.05);
     });
 
     it("disables the key of an ability whose effect goes on its target, and says so", async () => {

@@ -348,6 +348,11 @@ export interface PreviewAbility {
      * deployment's. Absent or empty for an ability that plays no such run.
      */
     sequenceClips?: string[];
+    /**
+     * The clip the ability plays while it counts down, timed to end with the countdown: a
+     * self-destruct's. Absent or null for an ability with none, or where the model has none.
+     */
+    countdownClip?: string | null;
     /** The stats it multiplies while active. For many abilities this is all they do. */
     modifiers: PreviewAbilityModifier[];
 }

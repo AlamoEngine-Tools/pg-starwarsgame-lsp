@@ -30,6 +30,10 @@ public sealed record TroopDropSource(Func<string, int> UnitsOf, Func<string, boo
 ///         and the game drops again until every unit of the spawned company is out.
 ///     </para>
 ///     <para>
+///         A self-destruct with a time to count plays the model's self-destruct clip, started so far in
+///         that it ends when the countdown does. No other ability plays that clip.
+///     </para>
+///     <para>
 ///         A clip counts only under a name the game builds for the model: its type and a take number.
 ///         The first take stands for the type, as the game's own request for one names no take.
 ///     </para>
@@ -40,6 +44,7 @@ public static class AbilityClips
     private const string Undeploy = "UNDEPLOY";
     private const string TroopDeployment = "DEPLOY_TROOPERS";
     private const string TroopDrop = "TROOPDROP";
+    private const string SelfDestruct = "SELF_DESTRUCT";
 
     /// <summary>The abilities that play the deploy clip going on and the undeploy clip going off.</summary>
     private static readonly HashSet<string> Deploying = new(StringComparer.OrdinalIgnoreCase)
@@ -93,6 +98,17 @@ public static class AbilityClips
     public static int TroopDrops(int units, int bones)
     {
         return units <= 0 || bones <= 0 ? 1 : (units + bones - 1) / bones;
+    }
+
+    /// <summary>
+    ///     The clip the ability plays while it counts down: for a self-destruct with a time to count,
+    ///     the model's clip of that type. Null for every other ability and where the model has none.
+    /// </summary>
+    public static string? CountdownOf(string abilityType, float? countdownSeconds, IReadOnlyList<string> clips)
+    {
+        return countdownSeconds > 0 && abilityType.Trim().Equals(SelfDestruct, StringComparison.OrdinalIgnoreCase)
+            ? FirstTake(clips, SelfDestruct)
+            : null;
     }
 
     /// <summary>The lowest take of one clip type among <paramref name="clips" />, or null where there is none.</summary>

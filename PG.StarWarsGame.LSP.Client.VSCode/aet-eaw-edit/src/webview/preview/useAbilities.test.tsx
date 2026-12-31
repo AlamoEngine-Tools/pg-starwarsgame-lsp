@@ -11,23 +11,65 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PreviewAbility, PreviewScene } from "../../protocol/modelPreview";
 import { useSubjectView } from "./subjectView";
 import { type Abilities, useAbilities } from "./useAbilities";
+import { type PreviewViewport } from "./viewport";
 
 /** What switching an ability asked of the rest of the preview, in the order it asked. */
 type Asked =
     | ["cancel", string]
     | ["play", string, string, string | undefined, string | undefined, boolean]
-    | ["run", readonly string[]];
+    | ["run", readonly string[]]
+    | ["clip", string | null]
+    | ["endsAfter", string, number]
+    | ["light", number]
+    | ["calledOff", number]
+    | ["dead"];
+
+/** A viewport that notes what a countdown asks of it, and the end of the countdown to call. */
+function countingViewport(
+    asked: Asked[],
+    clips: string[],
+): { viewport: unknown; countedDown: () => void } {
+    let counted: (() => void) | undefined;
+
+    return {
+        viewport: {
+            rows: { releaseAbilityRows: () => undefined },
+            animation: {
+                animationNames: clips,
+                endClipAfter: (name: string, seconds: number) => {
+                    asked.push(["endsAfter", name, seconds]);
+                },
+                light: {
+                    startSelfDestruct: (seconds: number, done: () => void) => {
+                        asked.push(["light", seconds]);
+                        counted = done;
+                    },
+                    callOffSelfDestruct: (seconds: number) => {
+                        asked.push(["calledOff", seconds]);
+                        counted = undefined;
+                    },
+                },
+            },
+        },
+        countedDown: () => counted?.(),
+    };
+}
 
 /**
  * What the abilities hold on the first render, through a component that only calls it, and what
  * they ask for when one is switched afterwards.
  */
-function firstRender(abilities: PreviewAbility[] = []): {
+function firstRender(
+    abilities: PreviewAbility[] = [],
+    clips: string[] = [],
+): {
     abilities: Abilities;
     asked: Asked[];
+    countedDown: () => void;
 } {
     let seen: Abilities | undefined;
     const asked: Asked[] = [];
+    const counting = countingViewport(asked, clips);
     const Probe = (): null => {
         const subject = useSubjectView();
         seen = useAbilities({
@@ -35,9 +77,16 @@ function firstRender(abilities: PreviewAbility[] = []): {
                 abilities.length === 0
                     ? null
                     : ({ abilities, particles: [] } as unknown as PreviewScene),
-            setAnimation: () => undefined,
+            setAnimation: (clip) => {
+                asked.push(["clip", clip as string | null]);
+            },
             subject,
-            viewportRef: { current: null },
+            viewportRef: {
+                current:
+                    clips.length === 0
+                        ? null
+                        : (counting.viewport as PreviewViewport),
+            },
             playSequence: (clips) => {
                 asked.push(["run", clips]);
             },
@@ -48,13 +97,16 @@ function firstRender(abilities: PreviewAbility[] = []): {
                 cancelEffect: (id) => {
                     asked.push(["cancel", id]);
                 },
+                finishOff: () => {
+                    asked.push(["dead"]);
+                },
             }),
         });
         return null;
     };
     renderToStaticMarkup(<Probe />);
     assert.ok(seen);
-    return { abilities: seen, asked };
+    return { abilities: seen, asked, countedDown: counting.countedDown };
 }
 
 const ability = (
@@ -98,6 +150,49 @@ describe("useAbilities", () => {
                 false,
             ],
             ["cancel", "ability:SELF_DESTRUCT"],
+        ]);
+    });
+
+    // Measured in the game: a self-destruct starts its own clip so far in that it ends with the
+    // countdown, turns the model's light red over the countdown, and destroys the unit at its end.
+    it("counts a self-destruct down: its clip timed to the countdown, its light, and the unit's death", () => {
+        const { abilities, asked, countedDown } = firstRender(
+            [
+                ability({
+                    type: "SELF_DESTRUCT",
+                    expirationSeconds: 2,
+                    countdownClip: "ev_tiecrawler_self_destruct_00.ala",
+                }),
+            ],
+            ["Ev_tiecrawler_self_destruct_00"],
+        );
+
+        abilities.setAbilityActive("SELF_DESTRUCT", true);
+        assert.deepEqual(asked, [
+            ["endsAfter", "Ev_tiecrawler_self_destruct_00", 2],
+            ["clip", "Ev_tiecrawler_self_destruct_00"],
+            ["light", 2],
+        ]);
+
+        countedDown();
+        assert.deepEqual(asked.slice(3), [["dead"]]);
+    });
+
+    // Measured in the game: switched off under way, the light flashes and goes back over what was
+    // left, and nothing is destroyed.
+    it("calls a self-destruct's light off when it is switched off under way", () => {
+        const { abilities, asked, countedDown } = firstRender(
+            [ability({ type: "SELF_DESTRUCT", expirationSeconds: 2 })],
+            ["Idle"],
+        );
+
+        abilities.setAbilityActive("SELF_DESTRUCT", true);
+        abilities.setAbilityActive("SELF_DESTRUCT", false);
+        countedDown();
+
+        assert.deepEqual(asked, [
+            ["light", 2],
+            ["calledOff", 2],
         ]);
     });
 

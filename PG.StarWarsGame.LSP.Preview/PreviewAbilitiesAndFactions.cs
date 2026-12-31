@@ -87,6 +87,12 @@ public sealed record PreviewAbility(
     ///     deployment's. Empty for an ability that plays no such run of clips.
     /// </summary>
     public IReadOnlyList<string> SequenceClips { get; init; } = [];
+
+    /// <summary>
+    ///     The clip the ability plays while it counts down, timed to end with the countdown: a
+    ///     self-destruct's. Null for an ability with none and where the model has none.
+    /// </summary>
+    public string? CountdownClip { get; init; }
 }
 
 /// <summary>A faction's colours, for the colourisation controls.</summary>

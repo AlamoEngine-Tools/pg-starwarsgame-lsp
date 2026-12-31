@@ -332,7 +332,7 @@ function ModelPreview(): React.JSX.Element {
         subject,
         viewportRef,
         playSequence: player.playSequence,
-        later: () => particles,
+        later: () => ({ ...particles, finishOff: combat.finishOff }),
     });
     const { activeAbilities, setActiveAbilities, abilityProxyIds } =
         abilityState;

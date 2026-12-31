@@ -322,6 +322,28 @@ describe("abilityRows", () => {
         assert.equal(blast(null), false);
     });
 
+    // Measured in the game: a self-destruct with a time to count turns the model's light red and
+    // destroys the unit, whether or not its record names an effect. Four shipped units have one,
+    // and only the pulse cannon tank's names an effect.
+    it("gives a self-destruct a switch where it has a time to count down", () => {
+        const selfDestruct = (expirationSeconds: number | null): boolean =>
+            abilityRows(
+                [
+                    {
+                        type: "SELF_DESTRUCT",
+                        proxyNames: [],
+                        modifiers: [],
+                        expirationSeconds,
+                    },
+                ],
+                new Map(),
+            )[0].drivesSomething;
+
+        assert.equal(selfDestruct(2), true);
+        assert.equal(selfDestruct(0), false);
+        assert.equal(selfDestruct(null), false);
+    });
+
     it("counts a row as driving something when it has proxies", () => {
         const rows = abilityRows(
             [ability({ proxyNames: ["PTE_X"] })],

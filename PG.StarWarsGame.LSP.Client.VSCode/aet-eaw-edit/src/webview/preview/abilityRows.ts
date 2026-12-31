@@ -22,6 +22,7 @@ import type {
 import {
     type AbilityEffect,
     abilityEffect,
+    countdownSeconds,
     effectOnTarget,
 } from "./abilityEffects";
 import { groupsSwitchedBy, inGroup } from "./effectGroups";
@@ -277,7 +278,8 @@ export function abilityRows(
 
         // What a press SHOWS on this model. A bone or an effect in the record is not that: the
         // record of a troop deployment lists the bones its troopers hang on, and concentrate
-        // fire names an effect the game puts on the target.
+        // fire names an effect the game puts on the target. A self-destruct that counts down
+        // shows its light and the unit's death, whether or not it names an effect.
         const drivesSomething =
             proxyCount > 0 ||
             deployClip !== null ||
@@ -285,6 +287,7 @@ export function abilityRows(
             revealsShield(ability.type) ||
             revealsStealth(ability.type) ||
             blastCharge(ability) !== null ||
+            countdownSeconds(ability) !== null ||
             effect !== null;
 
         const definition = (ability.guiName ?? "").trim();

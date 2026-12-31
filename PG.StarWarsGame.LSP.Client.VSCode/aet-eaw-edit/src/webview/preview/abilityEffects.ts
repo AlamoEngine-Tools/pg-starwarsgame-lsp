@@ -51,6 +51,17 @@ const typeOf = (ability: AbilityEffectSource): string =>
 const effectNameOf = (ability: AbilityEffectSource): string =>
     (ability.particleEffect ?? "").trim();
 
+/**
+ * How long the ability counts down before it destroys the unit, or null for one that does not: a
+ * self-destruct with a time to count. Measured in the game: over that time the model's light turns
+ * red and the ability's own clip runs to its end, and without one the self-destruct does nothing.
+ */
+export function countdownSeconds(ability: AbilityEffectSource): number | null {
+    const seconds = ability.expirationSeconds ?? 0;
+
+    return typeOf(ability) === SELF_DESTRUCT && seconds > 0 ? seconds : null;
+}
+
 /** The effect using the ability shows on the unit, or null where it shows none there. */
 export function abilityEffect(
     ability: AbilityEffectSource,
@@ -63,7 +74,7 @@ export function abilityEffect(
         return null;
     }
 
-    if (type === SELF_DESTRUCT && !((ability.expirationSeconds ?? 0) > 0)) {
+    if (type === SELF_DESTRUCT && countdownSeconds(ability) === null) {
         return null;
     }
 

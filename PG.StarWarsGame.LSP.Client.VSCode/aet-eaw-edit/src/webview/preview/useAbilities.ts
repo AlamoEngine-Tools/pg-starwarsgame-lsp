@@ -17,7 +17,7 @@ import {
 import { type PreviewScene } from "../../protocol/modelPreview";
 import { type PreviewViewport } from "./viewport";
 import { type SubjectViewHandle } from "./subjectView";
-import { abilityEffect, effectBone } from "./abilityEffects";
+import { abilityEffect, countdownSeconds, effectBone } from "./abilityEffects";
 import {
     abilityOwnership,
     abilityProxies,
@@ -43,7 +43,10 @@ export interface AbilitiesInputs {
     /** Plays clips one after another and says when the run is over - the transport's. */
     playSequence: (clips: readonly string[], done: () => void) => void;
     /** Starting an effect by name and taking it away, which are made after this hook. */
-    later: () => Pick<ParticleEffects, "playEffect" | "cancelEffect">;
+    later: () => Pick<ParticleEffects, "playEffect" | "cancelEffect"> & {
+        /** Destroys the unit at once: the end of a self-destruct's countdown. */
+        finishOff: () => void;
+    };
 }
 
 export type Abilities = ReturnType<typeof useAbilities>;
@@ -148,6 +151,47 @@ export function useAbilities({
                         effect.once,
                     );
                 }
+            }
+
+            // A self-destruct counts down. Measured in the game: its own clip starts so far in
+            // that it ends with the countdown, the model's light turns red over it, and at its
+            // end the unit is destroyed. Switched off under way, the light flashes and goes back
+            // and nothing is destroyed. The key lets go with the unit, and what it held goes too.
+            const countdown =
+                declared === undefined ? null : countdownSeconds(declared);
+
+            if (countdown !== null) {
+                const animation = viewportRef.current?.animation;
+                const clip = declared?.countdownClip ?? null;
+
+                if (!on) {
+                    animation?.light.callOffSelfDestruct(countdown);
+                    return;
+                }
+
+                if (clip !== null) {
+                    animation?.endClipAfter(
+                        loadedClip(clip, loaded),
+                        countdown,
+                    );
+                    setAnimation(loadedClip(clip, loaded));
+                }
+
+                animation?.light.startSelfDestruct(countdown, () => {
+                    const { cancelEffect, finishOff } = laterRef.current();
+
+                    if (effect !== null) {
+                        cancelEffect(effectId(type));
+                    }
+
+                    finishOff();
+                    setActiveAbilities((current) => {
+                        const next = new Set(current);
+                        next.delete(type);
+                        return next;
+                    });
+                });
+                return;
             }
 
             // A run of clips is USED rather than held: its key lets go when the last clip has

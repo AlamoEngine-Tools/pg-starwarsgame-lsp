@@ -79,7 +79,9 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                     ? BlastCharge(effective)
                     : null)
             {
-                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, troops))
+                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, troops)),
+                CountdownClip = AbilityClips.CountdownOf(ability.Type,
+                    EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")), animations)
             };
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation

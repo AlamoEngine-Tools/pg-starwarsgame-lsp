@@ -128,6 +128,42 @@ public sealed class AbilitySectionBuilderTest
         Assert.Empty(selfDestruct.SequenceClips);
     }
 
+    /// <summary>
+    ///     A self-destruct plays the model's own self-destruct clip while it counts down. Measured in the
+    ///     game: the first take of that type, for a self-destruct with a time to count, and for no other
+    ///     ability.
+    /// </summary>
+    [Fact]
+    public void Abilities_GiveASelfDestructThatCountsDownTheModelsSelfDestructClip()
+    {
+        const string counting = """
+                                <Unit_Abilities_Data>
+                                    <Unit_Ability>
+                                        <Type>SELF_DESTRUCT</Type>
+                                        <Expiration_Seconds>2</Expiration_Seconds>
+                                    </Unit_Ability>
+                                    <Unit_Ability>
+                                        <Type>SELF_DESTRUCT</Type>
+                                    </Unit_Ability>
+                                    <Unit_Ability>
+                                        <Type>TURBO</Type>
+                                        <Expiration_Seconds>2</Expiration_Seconds>
+                                    </Unit_Ability>
+                                </Unit_Abilities_Data>
+                                """;
+
+        var abilities = new AbilitySectionBuilder(TestCatalogues.English).Abilities(Unit(counting), [],
+            ["unit_idle_00", "unit_self_destruct_01", "unit_self_destruct_00", "unit_deploy_00"], []);
+
+        Assert.Equal("unit_self_destruct_00", abilities[0].CountdownClip);
+        Assert.Null(abilities[1].CountdownClip);
+        Assert.Null(abilities[2].CountdownClip);
+
+        // A model without the clip: the countdown runs without one.
+        Assert.Null(new AbilitySectionBuilder(TestCatalogues.English)
+            .Abilities(Unit(counting), [], ["unit_idle_00"], [])[0].CountdownClip);
+    }
+
     /// <summary>A troop deployment plays the clips its model brings, in the game's order, and skips the others.</summary>
     [Fact]
     public void Abilities_PlayOnlyTheTroopDeploymentClipsTheModelBrings()
