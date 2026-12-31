@@ -20,8 +20,10 @@ import {
     hullFrameBasis,
     fireConeOutline,
     fireConeSurface,
+    type Point,
 } from "./fireArc";
 import {
+    elevationRadius,
     trackRadius,
     trackSegments,
     stopTicks,
@@ -1057,15 +1059,22 @@ export class TurretRig {
             // bone carries the whole turret. A barrel bone carries less and stands elsewhere:
             // measured on the T4B tank, at the gun tip, 23 units from the turret bone, where a
             // track of the traverse track's size put the elevation knob 28 units past the muzzle.
+            // And larger than that where its knob would stand on the traverse knob, which is every
+            // turret that turns and elevates on one bone: see `elevationRadius`.
             const shape = this.shapeOf(yawBone, parts);
             const radius = trackRadius(span, turretReach(shape));
-            const pitchRadius =
+            const frame = this.elevationFrame(yawBone, pitchBone);
+            const pitchRadius = elevationRadius(
                 pitchBone === yawBone
                     ? radius
                     : trackRadius(
                           span,
                           turretReach(this.shapeOf(pitchBone, parts)),
-                      );
+                      ),
+                radius,
+                frame.pivot,
+                frame.forward,
+            );
 
             this.turretHandleNodes.set(handle.id, {
                 yaw: this.buildTurretHandle(handle, "yaw", yawBone, radius),
@@ -1085,6 +1094,54 @@ export class TurretRig {
 
         this.applyTurretAims();
         this.showTurretHandles();
+    }
+
+    /**
+     * Where a turret's elevation bone stands and the way it points, in its traverse bone's space and
+     * in the pose the two turn from: what `elevationRadius` measures the two knobs by.
+     *
+     * The barrel's rest pose and not its live one, as its track's anchor has it, so a turret whose
+     * handles are built while it is elevated gets the size it has at rest. A barrel that does not
+     * hang below the turret bone is measured through the world, as the two stand.
+     */
+    private elevationFrame(
+        yawBone: THREE.Object3D,
+        pitchBone: THREE.Object3D,
+    ): { pivot: Point; forward: Point } {
+        const toYaw = new THREE.Matrix4();
+
+        if (pitchBone !== yawBone) {
+            const local = new THREE.Matrix4();
+            let at: THREE.Object3D | null = pitchBone;
+
+            while (at !== null && at !== yawBone) {
+                toYaw.premultiply(
+                    local.compose(
+                        at.position,
+                        at === pitchBone ? this.sweepRestOf(at) : at.quaternion,
+                        at.scale,
+                    ),
+                );
+                at = at.parent;
+            }
+
+            if (at === null) {
+                yawBone.updateWorldMatrix(true, false);
+                pitchBone.updateWorldMatrix(true, false);
+                toYaw
+                    .copy(yawBone.matrixWorld)
+                    .invert()
+                    .multiply(pitchBone.matrixWorld);
+            }
+        }
+
+        // Column-major: the first column is the bone's X axis, the last its place.
+        const at = toYaw.elements;
+
+        return {
+            pivot: [at[12], at[13], at[14]],
+            forward: [at[0], at[1], at[2]],
+        };
     }
 
     /** Where the reader has pointed each turret, for the shell to read back out. */

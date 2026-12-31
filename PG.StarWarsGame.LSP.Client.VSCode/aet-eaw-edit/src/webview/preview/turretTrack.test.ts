@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import { axisRange } from "./turretHandles";
 import {
+    elevationRadius,
     knobPoint,
     reachOf,
     stopTicks,
@@ -184,6 +185,61 @@ describe("trackRadius", () => {
         assert.ok(
             trackRadius(600, 0) < 600 / 8,
             `${trackRadius(600, 0)} is not a small part of the hull`,
+        );
+    });
+});
+
+describe("elevationRadius", () => {
+    // Both knobs stand on their bone's forward axis at rest. Measured on the shipped models: the
+    // AT-AT turns and elevates on one bone, and with both tracks at one size its knobs stood on one
+    // point, where the traverse knob took every grab. Where both are easy to take they stand 0.32
+    // (AT-ST) and 0.36 (Rebel anti-aircraft turret) of the traverse radius apart.
+    it("runs outside the traverse track on a turret that turns and elevates about one point", () => {
+        close(
+            elevationRadius(20, 20, [0, 0, 0], [1, 0, 0]),
+            26,
+            "one bone, one size",
+        );
+    });
+
+    // Measured on the Gargantuan's main turrets: a barrel bone a little in front of the turret bone,
+    // whose own track put its knob 2 units from the traverse knob, on tracks of 26 and 36.
+    it("keeps its knob three tenths of the traverse radius from the traverse knob", () => {
+        const radius = elevationRadius(26, 36, [12, 0, 0], [1, 0, 0]);
+
+        close(12 + radius - 36, 0.3 * 36, "how far apart the knobs stand");
+    });
+
+    it("grows outwards, never back into the turret", () => {
+        close(
+            elevationRadius(18, 20, [0, 0, 0], [1, 0, 0]),
+            26,
+            "a track that stood just inside the traverse track",
+        );
+    });
+
+    // The T4B tank's barrel bone stands at one of its gun tips, beside the turret's axis: as its own
+    // bone sizes it, its knob is 0.44 of the traverse radius from the traverse knob.
+    it("stays as its own bone sizes it where its knob stands clear", () => {
+        assert.equal(elevationRadius(12, 28, [23, 9, 0], [1, 0, 0]), 12);
+        assert.equal(elevationRadius(4, 20, [0, 0, 0], [1, 0, 0]), 4);
+    });
+
+    it("measures along the way the elevation bone points", () => {
+        // A bone that points up from below the traverse knob: its knob climbs past it.
+        close(
+            elevationRadius(19, 20, [20, 0, -19], [0, 0, 1]),
+            25,
+            "up through the traverse knob",
+        );
+    });
+
+    it("counts in the traverse bone's units where the elevation bone is drawn at another size", () => {
+        // A bone drawn twice as large: its track of 10 stands 20 out.
+        close(
+            elevationRadius(10, 20, [0, 0, 0], [2, 0, 0]),
+            13,
+            "a bone twice the size",
         );
     });
 });

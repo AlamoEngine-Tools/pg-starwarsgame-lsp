@@ -166,6 +166,59 @@ export function trackRadius(modelSpan: number, turretReach: number): number {
  */
 const TRACK_REACH_MARGIN = 1.1;
 
+/**
+ * How large the elevation track is: as its own bone sizes it, and larger where that would put its knob
+ * on the traverse knob.
+ *
+ * At rest both knobs stand on their bone's forward axis. Two tracks of one size about one point put
+ * them on the same spot, where the traverse knob takes every grab: measured on the AT-AT and on two
+ * defence satellites, which turn and elevate on one bone. A barrel bone close in front of the turret
+ * bone does nearly the same: on the Gargantuan the knobs stood 0.07 of the traverse radius apart and
+ * cut into each other. The track then grows until its knob is {@link KNOB_GAP_FRACTION} of the
+ * traverse radius from the traverse knob. Outwards, because a track drawn smaller would run inside
+ * what its bone carries.
+ *
+ * `pivot` is where the elevation bone stands and `forward` the way it points, its X axis, both in the
+ * traverse bone's space and in the pose the two turn from. The length of `forward` is the size the
+ * elevation bone is drawn at there, so its radius is counted in the traverse bone's units.
+ */
+export function elevationRadius(
+    own: number,
+    traverse: number,
+    pivot: Point,
+    forward: Point,
+): number {
+    const gap = traverse * KNOB_GAP_FRACTION;
+    // From the traverse knob to the elevation bone. The elevation knob stands `forward * radius`
+    // on from there, so how far it is from the traverse knob is a quadratic in the radius.
+    const out: Point = [pivot[0] - traverse, pivot[1], pivot[2]];
+    const size = dot(forward, forward);
+    const along = dot(out, forward);
+    const inside = along * along - size * (dot(out, out) - gap * gap);
+
+    // The knob's line never comes that near the traverse knob.
+    if (size === 0 || inside <= 0) {
+        return own;
+    }
+
+    const near = (-along - Math.sqrt(inside)) / size;
+    const far = (-along + Math.sqrt(inside)) / size;
+
+    return own > near && own < far ? far : own;
+}
+
+function dot(a: Point, b: Point): number {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/**
+ * The least the two knobs of one turret stand apart at rest, as a share of the traverse track's radius.
+ *
+ * Measured on the shipped turrets whose two knobs are both easy to take: 0.32 on the AT-ST, 0.36 on
+ * the Rebel anti-aircraft turret, 0.44 and more on the tanks.
+ */
+const KNOB_GAP_FRACTION = 0.3;
+
 /** A box by its two corners, in the space of the bone that carries it. */
 export interface ReachBox {
     min: { x: number; y: number; z: number };

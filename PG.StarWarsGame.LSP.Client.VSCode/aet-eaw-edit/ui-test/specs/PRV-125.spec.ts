@@ -5,6 +5,8 @@
 // keeps switched off, reach half again as far as its head, and the track stood at twice the gun tips.
 // And both tracks took the size of the traverse track: the T4B tank's barrel bone stands at the gun tip, so its
 // elevation knob floated a whole traverse radius past the muzzle.
+// And two tracks of one size about one point put both knobs on the same spot: the AT-AT turns and elevates on one
+// bone, and only its traverse knob could be taken.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -91,6 +93,35 @@ async function elevation(): Promise<Elevation | null> {
     });
 }
 
+interface Knobs {
+    id: string;
+    /** Whether one bone carries both axes. */
+    oneBone: boolean;
+    /** The traverse track's radius, and how far apart the two knobs stand, both in the model's own units. */
+    yaw: number;
+    apart: number;
+}
+
+/** Every turret's two knobs as they stand at rest. Run inside the preview. */
+async function knobs(): Promise<Knobs[]> {
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        const scale = v.turret.context.modelScale;
+        const found: { id: string; oneBone: boolean; yaw: number; apart: number }[] = [];
+        for (const [id, nodes] of v.turret.turretHandleNodes) {
+            const yaw = nodes.yaw.knob.getWorldPosition(nodes.yaw.knob.position.clone());
+            const pitch = nodes.pitch.knob.getWorldPosition(nodes.pitch.knob.position.clone());
+            found.push({
+                id,
+                oneBone: nodes.yaw.bone === nodes.pitch.bone,
+                yaw: nodes.yaw.radius,
+                apart: yaw.distanceTo(pitch) / scale,
+            });
+        }
+        return found;
+    });
+}
+
 describe("PRV-125", () => {
     before(async () => {
         await serverReady();
@@ -129,4 +160,22 @@ describe("PRV-125", () => {
         // No farther out than the farthest corner of what the bone carries, with the track's tenth.
         expect(read!.pitch).toBeLessThanOrEqual(1.1 * Math.sqrt(3) * read!.own + 0.01);
     });
+
+    for (const unit of ["AT_AT_Walker", "Gargantuan_Battle_Platform"]) {
+        it(`keeps the two knobs of each of ${unit}'s turrets apart`, async () => {
+            await openUnit(unit);
+            const read = await inNewestWebview(async () => {
+                await modelShown();
+                return knobs();
+            });
+            await closeAll();
+
+            console.log("PRV-125: " + JSON.stringify(read));
+            expect(read.length).toBeGreaterThan(0);
+            for (const turret of read) {
+                // Three tenths of the traverse radius, the least at which both are easy to take.
+                expect(turret.apart).toBeGreaterThanOrEqual(0.3 * turret.yaw - 0.01);
+            }
+        });
+    }
 });

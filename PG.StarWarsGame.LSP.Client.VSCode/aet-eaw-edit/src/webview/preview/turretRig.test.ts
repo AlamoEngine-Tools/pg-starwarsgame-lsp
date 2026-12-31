@@ -196,6 +196,18 @@ function knobOut(mount: THREE.Object3D): number {
         .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
 }
 
+/** The knob of the handle that hangs on an anchor. */
+function knobOf(anchor: THREE.Object3D): THREE.Object3D {
+    let knob: THREE.Object3D | undefined;
+    anchor.traverse((node) => {
+        if (node instanceof THREE.Mesh && knob === undefined) {
+            knob = node;
+        }
+    });
+
+    return knob!;
+}
+
 describe("TurretRig", () => {
     it("aims a turret at rest until it is turned by hand", () => {
         const rig = rigWith(new Map());
@@ -758,9 +770,9 @@ describe("TurretRig", () => {
         );
     });
 
-    // Measured on the T4B tank: its barrel bone stands at the gun tip, 23 units from the turret
-    // bone, and carries 11 units of its own. With the traverse track's size of 28 the elevation
-    // knob floated 28 units past the muzzle.
+    // Measured on the T4B tank: its barrel bone stands at a gun tip, 23 units from the turret bone
+    // and beside its axis, and carries 11 units of its own. With the traverse track's size of 28
+    // the elevation knob floated 28 units past the muzzle.
     it("sizes the elevation track by what the barrel bone carries, where the model has one", () => {
         const { rig, part, mounts, handles } = hoverRig([
             { name: "Turret", at: [5, 0, 0] },
@@ -768,7 +780,7 @@ describe("TurretRig", () => {
         const turret = mounts.get("Turret")!.children[0];
         const barrel = new THREE.Object3D();
         barrel.name = "Barrel";
-        barrel.position.set(10, 0, 0);
+        barrel.position.set(10, 6, 0);
         barrel.add(
             new THREE.Mesh(
                 new THREE.BoxGeometry(4, 4, 4),
@@ -797,6 +809,88 @@ describe("TurretRig", () => {
         assert.ok(
             Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
             `the elevation knob is ${out} from the barrel bone`,
+        );
+    });
+
+    // Measured on the AT-AT, which turns and elevates on one bone: both tracks had one size and both
+    // knobs stood on one point.
+    it("keeps the elevation knob of a one-bone turret off its traverse knob", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        mount.updateMatrixWorld(true);
+        const [yaw, pitch] = anchorsUnder(mount).map((anchor) =>
+            knobOf(anchor).getWorldPosition(new THREE.Vector3()),
+        );
+
+        assert.ok(
+            Math.abs(yaw.distanceTo(pitch) - 0.3 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knobs are ${yaw.distanceTo(pitch)} apart`,
+        );
+    });
+
+    // And there the traverse knob took every grab, so the turret could not be elevated by hand.
+    it("takes the elevation knob of a one-bone turret where it is drawn", () => {
+        const { rig, mounts, handles, camera } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        mount.updateMatrixWorld(true);
+        const at = knobOf(anchorsUnder(mount)[1])
+            .getWorldPosition(new THREE.Vector3())
+            .project(camera);
+        const x = (at.x * 0.5 + 0.5) * 100;
+        const y = (-at.y * 0.5 + 0.5) * 100;
+
+        assert.equal(rig.grabKnob(pointerAt(x, y)), true);
+        rig.onPointerMove(pointerAt(x, y + 20));
+        const aim = rig.turretAim(handles[0].id);
+
+        // A drag down the screen elevates and does not traverse.
+        assert.notEqual(aim.pitch, 0);
+        assert.equal(aim.yaw, 0);
+    });
+
+    // Measured on the Gargantuan: a barrel bone a little in front of the turret bone, and the two
+    // knobs 0.07 of the traverse radius apart, cutting into each other.
+    it("moves the elevation track out where a barrel bone's own size puts the knobs together", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const turret = mount.children[0];
+        const barrel = new THREE.Object3D();
+        barrel.name = "Barrel";
+        barrel.position.set(1, 0, 0);
+        barrel.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        turret.add(barrel);
+        part.bones.set("barrel", barrel);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(
+            [{ ...handles[0], barrelBone: "Barrel" }],
+            new Set([handles[0].id]),
+        );
+        mount.updateMatrixWorld(true);
+        const yaw = knobOf(anchorsUnder(mount)[0]).getWorldPosition(
+            new THREE.Vector3(),
+        );
+        const pitch = knobOf(anchorsUnder(turret)[0]).getWorldPosition(
+            new THREE.Vector3(),
+        );
+
+        // The turret bone carries both boxes: the barrel's far corner is the square root of 17 out.
+        assert.ok(
+            Math.abs(yaw.distanceTo(pitch) - 0.3 * 1.1 * Math.sqrt(17)) < 1e-6,
+            `the knobs are ${yaw.distanceTo(pitch)} apart`,
         );
     });
 
