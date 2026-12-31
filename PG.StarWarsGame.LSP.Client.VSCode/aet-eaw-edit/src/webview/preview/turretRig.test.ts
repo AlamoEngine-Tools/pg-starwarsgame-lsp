@@ -208,6 +208,27 @@ function knobOf(anchor: THREE.Object3D): THREE.Object3D {
     return knob!;
 }
 
+/** The colours the handle on an anchor is drawn in: its track's and its knob's. */
+function lookOf(anchor: THREE.Object3D): {
+    track: THREE.Color;
+    knob: THREE.Color;
+} {
+    const track = anchor.children[0] as THREE.LineSegments;
+    const knob = knobOf(anchor) as THREE.Mesh;
+
+    return {
+        track: (track.material as THREE.LineBasicMaterial).color,
+        knob: (knob.material as THREE.MeshBasicMaterial).color,
+    };
+}
+
+const led = (colour: THREE.Color): "red" | "green" | "blue" =>
+    colour.r > colour.g && colour.r > colour.b
+        ? "red"
+        : colour.g > colour.b
+          ? "green"
+          : "blue";
+
 describe("TurretRig", () => {
     it("aims a turret at rest until it is turned by hand", () => {
         const rig = rigWith(new Map());
@@ -852,6 +873,43 @@ describe("TurretRig", () => {
         // A drag down the screen elevates and does not traverse.
         assert.notEqual(aim.pitch, 0);
         assert.equal(aim.yaw, 0);
+    });
+
+    // Both tracks were one cyan, so nothing but its place told a turret's two knobs apart. A track
+    // takes the colour of the axis it turns about, as the scene draws its axes: the up axis green,
+    // the side axis red.
+    it("draws the traverse track green and the elevation track red, each knob as its track", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const [yaw, pitch] = anchorsUnder(mounts.get("Turret")!).map(lookOf);
+
+        assert.deepEqual([led(yaw.track), led(yaw.knob)], ["green", "green"]);
+        assert.deepEqual([led(pitch.track), led(pitch.knob)], ["red", "red"]);
+    });
+
+    it("brightens the track under the pointer in its own colour, and leaves the other as it was", () => {
+        const { rig, mounts, handles, camera } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        const sum = (colour: THREE.Color): number =>
+            colour.r + colour.g + colour.b;
+        const before = anchorsUnder(mount).map(
+            (anchor) => lookOf(anchor).track,
+        );
+        const knob = knobPixel(mount, camera);
+
+        rig.onPointerMove(pointerAt(knob.x, knob.y));
+        const [yaw, pitch] = anchorsUnder(mount).map(
+            (anchor) => lookOf(anchor).track,
+        );
+
+        assert.equal(led(yaw), "green");
+        assert.ok(sum(yaw) > sum(before[0]), "the traverse track is brighter");
+        assert.equal(pitch, before[1]);
     });
 
     // Measured on the Gargantuan: a barrel bone a little in front of the turret bone, and the two

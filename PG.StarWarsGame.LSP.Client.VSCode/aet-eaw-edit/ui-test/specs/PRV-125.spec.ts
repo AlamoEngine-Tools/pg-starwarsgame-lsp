@@ -7,6 +7,8 @@
 // elevation knob floated a whole traverse radius past the muzzle.
 // And two tracks of one size about one point put both knobs on the same spot: the AT-AT turns and elevates on one
 // bone, and only its traverse knob could be taken.
+// And both tracks were one cyan: each is drawn in the colour of the axis it turns about, as the scene draws its
+// axes - green for the traverse about the up axis, red for the elevation about the turret's side axis.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -100,6 +102,8 @@ interface Knobs {
     /** The traverse track's radius, and how far apart the two knobs stand, both in the model's own units. */
     yaw: number;
     apart: number;
+    /** The colour of each axis's track and of its knob, as red, green and blue from 0 to 255. */
+    colours: { yawTrack: number[]; yawKnob: number[]; pitchTrack: number[]; pitchKnob: number[] };
 }
 
 /** Every turret's two knobs as they stand at rest. Run inside the preview. */
@@ -107,7 +111,12 @@ async function knobs(): Promise<Knobs[]> {
     return browser.execute(() => {
         const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
         const scale = v.turret.context.modelScale;
-        const found: { id: string; oneBone: boolean; yaw: number; apart: number }[] = [];
+        const rgb = (material: any): number[] => [
+            Math.round(material.color.r * 255),
+            Math.round(material.color.g * 255),
+            Math.round(material.color.b * 255),
+        ];
+        const found: Knobs[] = [];
         for (const [id, nodes] of v.turret.turretHandleNodes) {
             const yaw = nodes.yaw.knob.getWorldPosition(nodes.yaw.knob.position.clone());
             const pitch = nodes.pitch.knob.getWorldPosition(nodes.pitch.knob.position.clone());
@@ -116,6 +125,12 @@ async function knobs(): Promise<Knobs[]> {
                 oneBone: nodes.yaw.bone === nodes.pitch.bone,
                 yaw: nodes.yaw.radius,
                 apart: yaw.distanceTo(pitch) / scale,
+                colours: {
+                    yawTrack: rgb(nodes.yaw.track.material),
+                    yawKnob: rgb(nodes.yaw.knob.material),
+                    pitchTrack: rgb(nodes.pitch.track.material),
+                    pitchKnob: rgb(nodes.pitch.knob.material),
+                },
             });
         }
         return found;
@@ -175,6 +190,15 @@ describe("PRV-125", () => {
             for (const turret of read) {
                 // Three tenths of the traverse radius, the least at which both are easy to take.
                 expect(turret.apart).toBeGreaterThanOrEqual(0.3 * turret.yaw - 0.01);
+                // Green leads in the traverse's colour and red in the elevation's, on track and knob alike.
+                for (const [red, green, blue] of [turret.colours.yawTrack, turret.colours.yawKnob]) {
+                    expect(green).toBeGreaterThan(red);
+                    expect(green).toBeGreaterThan(blue);
+                }
+                for (const [red, green, blue] of [turret.colours.pitchTrack, turret.colours.pitchKnob]) {
+                    expect(red).toBeGreaterThan(green);
+                    expect(red).toBeGreaterThan(blue);
+                }
             }
         });
     }

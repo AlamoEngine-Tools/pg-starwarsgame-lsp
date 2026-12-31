@@ -288,7 +288,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and Engines disabled need the `SIMPLE_SPACE_LOCOMOTOR` behaviour, and Ion stun needs `ION_STUN_EFFECT`
 - **Turret handles in every mode** - pointing at a turret in the model preview shows its yaw and pitch handles
   in the Model, Animation, and Gameplay modes, for every turret that turns. The handles work while an
-  animation plays ([#437](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/437))
+  animation plays. The yaw handle is green and the pitch handle red, the colours of the axes they turn about
+  ([#437](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/437))
 - **Reset all turrets** - one button in the model preview puts every turned turret back into its authored pose
   and shows how many are turned ([#438](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/438))
 - **Damage state and detail level as lists** - the two sliders of the model preview are buttons that open a

@@ -108,47 +108,58 @@ const ROTATION_ARC_OUTLINE_MATERIAL = new THREE.LineBasicMaterial({
 });
 
 /**
- * The turret handle's track, and the knob that rides it.
+ * The turret handle's tracks, and the knobs that ride them, each in the colour of the axis it turns
+ * about, as the scene draws its axes: green for the traverse about the up axis, red for the
+ * elevation about the turret's side axis. One cyan for both told a turret's two knobs apart by
+ * nothing but their place.
  *
- * Cool against the arcs' warm orange, because they are answers to different questions sitting in
- * the same space: the arc is where the weapon may SHOOT and the track is where the bone may TURN.
- * Drawn over everything - a manipulator you cannot see behind the hull is one you cannot grab - and
- * with no depth write, so it never occludes the model it is attached to.
+ * Lines and knobs against the arcs' translucent fills, because they are answers to different
+ * questions sitting in the same space: the arc is where the weapon may SHOOT and the track is where
+ * the bone may TURN. Drawn over everything - a manipulator you cannot see behind the hull is one you
+ * cannot grab - and with no depth write, so it never occludes the model it is attached to.
  */
-const TURRET_TRACK_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.5,
-    depthTest: false,
-    depthWrite: false,
-});
+interface TurretAxisLook {
+    track: THREE.LineBasicMaterial;
+    /** The track under the pointer, brightened. Hover highlights the axis; it does not gate it. */
+    trackHover: THREE.LineBasicMaterial;
+    /** The end stops, at full strength: the whole point of a stop is that it reads as a limit. */
+    stops: THREE.LineBasicMaterial;
+    knob: THREE.MeshBasicMaterial;
+}
 
-/** The track under the pointer, brightened. Hover highlights the axis; it does not gate it. */
-const TURRET_TRACK_HOVER_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x9fe8ff,
-    transparent: true,
-    opacity: 1,
-    depthTest: false,
-    depthWrite: false,
-});
+function turretAxisLook(colour: number, bright: number): TurretAxisLook {
+    const overlay = { transparent: true, depthTest: false, depthWrite: false };
 
-/** The end stops, at full strength: the whole point of a stop is that it reads as a limit. */
-const TURRET_STOP_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.95,
-    depthTest: false,
-    depthWrite: false,
-});
+    return {
+        track: new THREE.LineBasicMaterial({
+            color: colour,
+            opacity: 0.5,
+            ...overlay,
+        }),
+        trackHover: new THREE.LineBasicMaterial({
+            color: bright,
+            opacity: 1,
+            ...overlay,
+        }),
+        stops: new THREE.LineBasicMaterial({
+            color: colour,
+            opacity: 0.95,
+            ...overlay,
+        }),
+        knob: new THREE.MeshBasicMaterial({
+            color: colour,
+            opacity: 0.9,
+            ...overlay,
+        }),
+    };
+}
 
-const TURRET_KNOB_MATERIAL = new THREE.MeshBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.9,
-    depthTest: false,
-    depthWrite: false,
-});
+const TURRET_AXIS_LOOKS: Record<TurretAxis, TurretAxisLook> = {
+    yaw: turretAxisLook(0x6ee06a, 0xb4ffae),
+    pitch: turretAxisLook(0xff6a5c, 0xffb3a8),
+};
 
+/** The knob under the pointer or in the hand, whichever axis it is on. */
 const TURRET_KNOB_HOVER_MATERIAL = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     depthTest: false,
@@ -1280,12 +1291,13 @@ export class TurretRig {
         followsYaw = false,
     ): TurretHandleParts {
         const range = axis === "yaw" ? handle.yaw : handle.pitch;
+        const look = TURRET_AXIS_LOOKS[axis];
 
         const track = new THREE.LineSegments(
             positionGeometry(
                 trackSegments(range, radius, TURRET_TRACK_SEGMENTS),
             ),
-            TURRET_TRACK_MATERIAL,
+            look.track,
         );
         track.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
@@ -1293,13 +1305,13 @@ export class TurretRig {
             positionGeometry(
                 stopTicks(range, radius, radius * TURRET_STOP_TICK_FRACTION),
             ),
-            TURRET_STOP_MATERIAL,
+            look.stops,
         );
         stops.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
         const knob = new THREE.Mesh(
             new THREE.SphereGeometry(radius * TURRET_KNOB_FRACTION, 12, 8),
-            TURRET_KNOB_MATERIAL,
+            look.knob,
         );
         knob.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
@@ -1963,13 +1975,12 @@ export class TurretRig {
             for (const axis of TURRET_AXES) {
                 const on =
                     active !== null && active.id === id && active.axis === axis;
+                const look = TURRET_AXIS_LOOKS[axis];
 
-                nodes[axis].track.material = on
-                    ? TURRET_TRACK_HOVER_MATERIAL
-                    : TURRET_TRACK_MATERIAL;
+                nodes[axis].track.material = on ? look.trackHover : look.track;
                 nodes[axis].knob.material = on
                     ? TURRET_KNOB_HOVER_MATERIAL
-                    : TURRET_KNOB_MATERIAL;
+                    : look.knob;
             }
         }
     }
