@@ -213,6 +213,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Search in the effect groups** - the Effect groups section has the search of the other lists. A pattern
   lists the groups it finds an effect of, unfolded to those effects: by the effect's name, by its bone, or
   by the group's label for all of that group
+- **Effect groups by kind** - an effect that belongs to no family is grouped by what it is: death, explosions,
+  fire, electrical damage, smoke, steam, dust, debris, damage or lights. Such effects were grouped by a word
+  of their file name, which gave groups such as `P atat` and split one kind over several. An effect of no
+  kind is in no group
 - **Rename a campaign set** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list renames
   the set in every campaign of the project that names it, as one undo step. A dependency's campaigns keep
   their name ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),
