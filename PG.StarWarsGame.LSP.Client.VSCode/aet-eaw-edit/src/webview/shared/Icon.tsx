@@ -67,7 +67,6 @@ import {
     IconEye,
     IconEyeClosed,
     IconEyeDotted,
-    IconEyeMinus,
     IconFile,
     IconFileCode,
     IconFilter,
@@ -95,6 +94,7 @@ import {
     IconLanguage,
     IconLayersUnion,
     IconLayoutGrid,
+    IconLayoutList,
     IconLink,
     IconList,
     IconListTree,
@@ -321,6 +321,30 @@ function fontGlyph(glyph: IconGlyph): ComponentType<IconProps> {
 }
 
 /**
+ * An eye half open: a solid upper lid over half a pupil, and a dashed lower lid. Drawn here on
+ * Tabler's grid because no icon set holds one, and the dotted eye already says "inherited" in the
+ * same tree. Its class names it `tabler-icon-aet-eye-some`.
+ */
+const IconEyeSome: ComponentType<IconProps> = createReactComponent(
+    "outline",
+    "aet-eye-some",
+    "AetEyeSome",
+    [
+        ["path", { d: "M3 12c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6", key: "lid" }],
+        ["path", { d: "M10 12a2 2 0 0 1 4 0", key: "pupil" }],
+        [
+            "path",
+            {
+                d: "M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6",
+                strokeDasharray: "2 2.6",
+                strokeLinecap: "butt",
+                key: "under",
+            },
+        ],
+    ],
+);
+
+/**
  * What the preview can draw, by meaning.
  *
  * Grouped the way the UI is: what the model is made of, what the room is, where you look from, and
@@ -432,9 +456,10 @@ const ICONS = {
     visible: IconEye,
     inherited: IconEyeDotted,
     hidden: IconEyeClosed,
-    // A group's eye while only some of its effects play: the dash of a box that is neither ticked
-    // nor empty, on the eye its rows wear.
-    visibleSome: IconEyeMinus,
+    // A group's eye while only some of its effects play: half open. See `IconEyeSome`.
+    visibleSome: IconEyeSome,
+    // A row that stands for a group of rows: two bars, one over the other.
+    rowGroup: IconLayoutList,
     details: IconInfoCircle,
     warning: IconAlertTriangle,
     error: IconCircleX,

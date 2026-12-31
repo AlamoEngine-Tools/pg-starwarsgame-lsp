@@ -1,6 +1,8 @@
 // PRV-131: the Effect groups section is a tree. A group is a row with a twisty and one eye for all of its
 // effects, folded when a model opens. Unfolded, each of its effects is a row below it with the eye of its row
 // in the model tree: pressing it switches that one effect, and the group's eye and count say what plays.
+// A group's row carries the picture of a group, and while only some of its effects play its eye is one of its
+// own: half open, not the dotted eye a row in the tree wears for a state it inherits.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -33,6 +35,25 @@ async function setByHand(): Promise<number> {
 
 const group = async (label: string) => (await effectGroups()).find((row) => row.label === label);
 
+/** Whether each group's row carries the picture of a group, in the order drawn. Run inside the preview. */
+async function groupPictures(): Promise<boolean[]> {
+    return browser.execute(() =>
+        [...document.querySelectorAll(".effect-tree .effect-group")].map(
+            (row) => row.querySelector(".row-kind.kind-group svg") !== null,
+        ),
+    );
+}
+
+/** The classes of the glyph a group's eye draws, by the group's label. Run inside the preview. */
+async function eyeGlyph(label: string): Promise<string> {
+    return browser.execute((label: string) => {
+        const row = [...document.querySelectorAll(".effect-tree .effect-group")].find(
+            (one) => (one.querySelector(".tree-name")?.textContent ?? "").trim() === label,
+        );
+        return row?.querySelector(".row-eye svg")?.getAttribute("class") ?? "";
+    }, label);
+}
+
 describe("PRV-131", () => {
     before(async () => {
         await serverReady();
@@ -43,7 +64,7 @@ describe("PRV-131", () => {
         const read = await inNewestWebview(async () => {
             await modelShown();
             // Folded as the model opens: the groups and their eyes, and no effect of any.
-            const folded = { groups: await effectGroups(), effects: await effectRows() };
+            const folded = { groups: await effectGroups(), effects: await effectRows(), pictures: await groupPictures() };
 
             await foldGroup("Engines");
             const open = { group: await group("Engines"), effects: await effectRows() };
@@ -54,6 +75,7 @@ describe("PRV-131", () => {
                 group: await group("Engines"),
                 effects: await effectRows(),
                 drawn: await drawn(open.effects[0].row),
+                glyph: await eyeGlyph("Engines"),
             };
 
             // The group's eye shows the rest, and the row is the model's again.
@@ -96,6 +118,7 @@ describe("PRV-131", () => {
             { label: "Ion stun", count: "x1", eye: "none", open: false },
         ]);
         expect(read.folded.effects).toEqual([]);
+        expect(read.folded.pictures).toEqual([true, true, true, true]);
 
         expect(read.open.group).toEqual({ label: "Engines", count: "x2", eye: "all", open: true });
         expect(read.open.effects.map((effect) => [effect.name, effect.bone, effect.eye])).toEqual([
@@ -108,6 +131,7 @@ describe("PRV-131", () => {
         expect(read.one.group).toEqual({ label: "Engines", count: "1 of 2", eye: "some", open: true });
         expect(read.one.effects.map((effect) => effect.eye)).toEqual(["hidden", "shown"]);
         expect(read.one.drawn).toBe(false);
+        expect(read.one.glyph).toContain("aet-eye-some");
 
         expect(read.rest.group).toEqual({ label: "Engines", count: "x2", eye: "all", open: true });
         expect(read.rest.effects.map((effect) => effect.eye)).toEqual(["shown", "shown"]);

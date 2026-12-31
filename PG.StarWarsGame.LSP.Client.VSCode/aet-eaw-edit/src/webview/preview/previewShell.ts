@@ -1399,6 +1399,12 @@ export const Shell = styled.div`
         font-weight: 600;
     }
 
+    /* A group's picture, in the colour of the effects it holds. */
+
+    .effect-group .row-kind {
+        color: var(--colour-data-orange);
+    }
+
     /* The count takes the row's ONE auto margin, and the eye stands against it: two auto margins
        split the free space, which leaves the count adrift in the middle of the row. */
 
@@ -1406,6 +1412,14 @@ export const Shell = styled.div`
         margin-left: auto;
         flex-shrink: 0;
         color: var(--colour-muted);
+    }
+
+    /* While only some of a group's effects play, its count and its eye stand out: the count says
+       how many, and the eye is the one that switches the rest on. */
+
+    .effect-group .section-count.some,
+    .effect-tree .effect-group .row-eye.eye-some {
+        color: var(--colour-data-blue);
     }
 
     /* And it stands in the column of its effects' eyes: an effect's row ends with its details

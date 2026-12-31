@@ -97,9 +97,7 @@ export function EffectGroupsSection({
                             <TreeRow
                                 key={group.id}
                                 id={group.id}
-                                // No kind's picture: a group is no part of the model, and a
-                                // narrow dock needs the room for its label.
-                                kind={null}
+                                kind="group"
                                 name={group.label}
                                 depth={0}
                                 expandable
@@ -115,7 +113,13 @@ export function EffectGroupsSection({
                                 {/* How many it has, and how many of them play while that
                                     is neither all nor none - which the eye alone says, and
                                     a number says better across a group of two hundred. */}
-                                <span className="section-count">
+                                <span
+                                    className={
+                                        state === "some"
+                                            ? "section-count some"
+                                            : "section-count"
+                                    }
+                                >
                                     {state === "some"
                                         ? l10n.t(
                                               "{0} of {1}",
