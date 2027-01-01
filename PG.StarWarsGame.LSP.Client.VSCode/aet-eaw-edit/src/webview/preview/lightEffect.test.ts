@@ -149,7 +149,9 @@ describe("countdownClipStart", () => {
 });
 
 describe("UnitLight", () => {
-    it("runs a self-destruct's pulse on its own clock and drops it when it is over", () => {
+    // Measured in the game: the unit is killed when the countdown is over, so the red is gone with
+    // it and the falling half of the pulse is never seen.
+    it("runs a self-destruct's pulse on its own clock and ends it with the countdown", () => {
         const light = new UnitLight();
 
         assert.equal(light.apply(PLAIN_LOOK), PLAIN_LOOK);
@@ -163,7 +165,14 @@ describe("UnitLight", () => {
             "a second in",
         );
 
-        light.step(3.5);
+        light.step(0.9);
+        closeLook(
+            light.apply(PLAIN_LOOK),
+            { r: 2.9, g: 0.05, b: 0.05, a: 1 },
+            "just before the countdown ends",
+        );
+
+        light.step(0.2);
         assert.equal(light.apply(PLAIN_LOOK), PLAIN_LOOK);
     });
 
@@ -195,17 +204,23 @@ describe("UnitLight", () => {
         assert.equal(light.apply(PLAIN_LOOK), PLAIN_LOOK);
     });
 
-    // The countdown is half the pulse: the unit dies while the light is at its fullest.
-    it("says once when a self-destruct has counted down, and not when it was called off", () => {
+    // The countdown is half the pulse: the unit dies while the light is at its fullest, and what
+    // its death sets off is drawn without the red.
+    it("says once when a self-destruct has counted down, its light gone by then, and not when it was called off", () => {
         const light = new UnitLight();
         let counted = 0;
+        let atTheEnd: unknown;
 
-        light.startSelfDestruct(2, () => counted++);
+        light.startSelfDestruct(2, () => {
+            counted++;
+            atTheEnd = light.apply(PLAIN_LOOK);
+        });
         light.step(1.9);
         assert.equal(counted, 0);
         light.step(0.2);
         light.step(0.5);
         assert.equal(counted, 1);
+        assert.equal(atTheEnd, PLAIN_LOOK);
 
         light.startSelfDestruct(2, () => counted++);
         light.step(1);

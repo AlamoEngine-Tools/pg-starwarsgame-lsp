@@ -630,9 +630,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   effect or a bone had a live key that showed nothing, and every ability of a unit was bound to the first
   clip of the model with `_deploy` in its name. A key starts what the game shows on the unit: the effect of
   a lure or replenished wingmen, the clips of a troop deployment with the troop drop once for each drop, and
-  a self-destruct's countdown with its effect, its clip, the model turning red and the unit's death. An
-  ability that shows nothing on the unit, as concentrate fire with its effect on the target, has a disabled
-  key that says so
+  a self-destruct's countdown with its effect, its clip and the model turning red, then its blast and the
+  unit's death. An ability that shows nothing on the unit, as concentrate fire with its effect on the
+  target, has a disabled key that says so
 - **Death clones disappearing at once** - a death clone disappeared when its animation ended. It holds its
   last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End` or fades over
   `Death_Fade_Time` ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))

@@ -178,6 +178,37 @@ describe("useAbilities", () => {
         assert.deepEqual(asked.slice(3), [["dead"]]);
     });
 
+    // Measured in the game: when the countdown is over, the ability's spawned object is created
+    // where the unit is, and the unit is killed after it. The object is a projectile that goes off
+    // at once, with the particle the row carries.
+    it("sets a self-destruct's blast off where the unit is when it has counted down, then destroys the unit", () => {
+        const { abilities, asked, countedDown } = firstRender(
+            [
+                ability({
+                    type: "SELF_DESTRUCT",
+                    expirationSeconds: 2,
+                    blastEffect: " Self_Destruct_Effect ",
+                }),
+            ],
+            ["Idle"],
+        );
+
+        abilities.setAbilityActive("SELF_DESTRUCT", true);
+        assert.deepEqual(asked, [["light", 2]]);
+
+        countedDown();
+        const [blast, dead, ...more] = asked.slice(1);
+
+        assert.deepEqual(more, []);
+        assert.deepEqual(dead, ["dead"]);
+        // Once, on no part and no bone: where the unit stands.
+        assert.deepEqual(
+            [blast?.[0], ...(blast ?? []).slice(2)],
+            ["play", "Self_Destruct_Effect", undefined, undefined, true],
+        );
+        assert.match(String(blast?.[1]), /^abilityblast:SELF_DESTRUCT:\d+$/);
+    });
+
     // Measured in the game: switched off under way, the light flashes and goes back over what was
     // left, and nothing is destroyed.
     it("calls a self-destruct's light off when it is switched off under way", () => {

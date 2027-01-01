@@ -353,6 +353,11 @@ export interface PreviewAbility {
      * self-destruct's. Absent or null for an ability with none, or where the model has none.
      */
     countdownClip?: string | null;
+    /**
+     * The particle the ability's blast goes off with where the unit is: what a self-destruct's
+     * spawned object ends with when the countdown is over. Absent or null for an ability with none.
+     */
+    blastEffect?: string | null;
     /** The stats it multiplies while active. For many abilities this is all they do. */
     modifiers: PreviewAbilityModifier[];
 }

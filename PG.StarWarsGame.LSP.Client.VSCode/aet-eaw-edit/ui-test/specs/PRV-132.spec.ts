@@ -3,7 +3,8 @@
 // game makes until the spawned company is out, and lets its key go at the end. An
 // ability whose own record names an effect starts that effect where the game puts it: a self-destruct on
 // the bone it lists. A self-destruct counts down: the model's light turns red until the countdown ends, its
-// own clip runs so that it ends then, and the unit dies. An ability whose effect goes on its target has
+// own clip runs so that it ends then, and at the end the blast its ability names goes off where the unit is
+// and the unit dies, the red light gone with it. An ability whose effect goes on its target has
 // nothing to show on the unit, and its
 // key is disabled with that reason. A model's deploy clips were every ability's before, and an effect or a
 // bone alone made a key live that started nothing.
@@ -52,6 +53,19 @@ async function partsDrawn(): Promise<boolean[]> {
     return browser.execute(() => {
         const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
         return [...v.turret.context.parts.values()].map((part: any) => part.root.visible as boolean);
+    });
+}
+
+/**
+ * The blasts in the scene, each by the kind its id names: "abilityblast" for the one an ability sets off,
+ * "deathblast" for the unit's own. Run inside the preview.
+ */
+async function blasts(): Promise<string[]> {
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        return [...v.particles.particleSystems.values()]
+            .map((entry: any) => String(entry.id).split(":")[0])
+            .filter((kind: string) => kind === "abilityblast" || kind === "deathblast");
     });
 }
 
@@ -119,7 +133,7 @@ describe("PRV-132", () => {
         ]);
     });
 
-    it("counts a self-destruct down: its effect on the listed bone, the light turning red, the death at the end", async () => {
+    it("counts a self-destruct down: its effect on the listed bone, the light turning red, the blast and the death at the end", async () => {
         await openUnit("MZ8_Pulse_Cannon_Tank");
         const read = await inNewestWebview(async () => {
             await modelShown();
@@ -146,8 +160,22 @@ describe("PRV-132", () => {
                 timeout: 15_000,
                 timeoutMsg: "The self-destruct's key stayed pressed after its countdown",
             });
-            await pause(300);
-            const after = { parts: await partsDrawn(), effects: await startedEffects() };
+            // The light as it is right after the end, then the blasts that went off, for as long as they
+            // take to come onto the stage.
+            const light = await lightScale();
+            const went = new Set<string>();
+            for (let tries = 0; tries < 25 && went.size < 2; tries++) {
+                for (const kind of await blasts()) {
+                    went.add(kind);
+                }
+                await pause(200);
+            }
+            const after = {
+                light,
+                blasts: [...went].sort(),
+                parts: await partsDrawn(),
+                effects: await startedEffects(),
+            };
             return { key, before, plain, on, clip, mid, after };
         });
         await closeAll();
@@ -168,6 +196,10 @@ describe("PRV-132", () => {
         expect(read.plain.parts).not.toContain(false);
         expect(read.after.parts).not.toContain(true);
         expect(read.after.effects).toEqual([]);
+        // The red is the living unit's: it is gone at the death, and does not fade over the wreck.
+        expect(read.after.light).toEqual([1, 1, 1]);
+        // Two blasts: the one the ability's spawned object goes off with, and the unit's own death explosion.
+        expect(read.after.blasts).toEqual(["abilityblast", "deathblast"]);
     });
 
     it("runs a self-destruct's own clip so that it ends with the countdown", async () => {

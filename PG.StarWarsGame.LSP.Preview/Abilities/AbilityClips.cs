@@ -6,10 +6,14 @@ using PG.StarWarsGame.LSP.Core.Assets;
 namespace PG.StarWarsGame.LSP.Preview.Abilities;
 
 /// <summary>
-///     What the number of a troop deployment's drops is read from: how many units the company or
-///     squadron of a type has, and whether the carrier's model has a bone.
+///     What an ability reads of the type it spawns and of the model that carries it: how many units
+///     the company or squadron of a type has, whether the carrier's model has a bone, and the
+///     particle a type goes off with where it is created.
 /// </summary>
-public sealed record TroopDropSource(Func<string, int> UnitsOf, Func<string, bool> HasBone);
+public sealed record AbilitySpawnSource(
+    Func<string, int> UnitsOf,
+    Func<string, bool> HasBone,
+    Func<string, string?> BlastOf);
 
 /// <summary>
 ///     The clips an ability plays on the unit that has it, out of the clips the unit's model brings.

@@ -133,8 +133,8 @@ export function countdownClipStart(
 export class UnitLight {
     private now = 0;
     private effect: LightEffect | null = null;
-    /** When a running self-destruct has counted down, and what to call then. */
-    private countdown: { at: number; done: () => void } | null = null;
+    /** When a running self-destruct has counted down, and what to call then, if anything. */
+    private countdown: { at: number; done?: () => void } | null = null;
 
     step(dt: number): void {
         this.now += dt;
@@ -143,7 +143,10 @@ export class UnitLight {
             const { done } = this.countdown;
 
             this.countdown = null;
-            done();
+            // The light is the living unit's. Gone before the death is called, so that what the
+            // death sets off and leaves is drawn without it.
+            this.effect = null;
+            done?.();
         }
 
         if (
@@ -155,18 +158,20 @@ export class UnitLight {
     }
 
     /**
-     * Starts a self-destruct's pulse over its countdown, and calls `countedDown` once when the
-     * countdown is over: half-way through the pulse, with the light at its fullest.
+     * Starts a self-destruct's pulse over its countdown. When the countdown is over - half-way
+     * through the pulse, with the light at its fullest - the light ends and `countedDown` is called
+     * once. Measured in the game: the unit is killed then, so the falling half of the pulse is
+     * never seen.
      */
     startSelfDestruct(
         countdownSeconds: number,
         countedDown?: () => void,
     ): void {
         this.effect = selfDestructPulse(countdownSeconds, this.now);
-        this.countdown =
-            countedDown === undefined
-                ? null
-                : { at: this.now + countdownSeconds, done: countedDown };
+        this.countdown = {
+            at: this.now + countdownSeconds,
+            done: countedDown,
+        };
     }
 
     /**

@@ -20,7 +20,10 @@ export type AbilityEffectSource = Pick<PreviewAbility, "type"> &
     Partial<
         Pick<
             PreviewAbility,
-            "particleEffect" | "ownerAttachmentBone" | "expirationSeconds"
+            | "particleEffect"
+            | "ownerAttachmentBone"
+            | "expirationSeconds"
+            | "blastEffect"
         >
     >;
 

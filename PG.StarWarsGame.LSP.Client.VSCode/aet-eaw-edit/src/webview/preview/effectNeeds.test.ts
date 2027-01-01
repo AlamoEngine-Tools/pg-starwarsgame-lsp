@@ -283,4 +283,29 @@ describe("the effects a scene's abilities start", () => {
 
         assert.deepEqual(names, ["Lure_Ability_Particle"]);
     });
+
+    // A self-destruct's blast goes off in the moment the unit dies: fetched only then, the unit would
+    // be gone before its blast is there.
+    it("lists the blast a self-destruct ends with beside the effect it holds", () => {
+        const names = sceneEffectNames({
+            abilities: [
+                {
+                    type: "SELF_DESTRUCT",
+                    particleEffect: "Pulse_Cannon_Tank_Overheat",
+                    expirationSeconds: 2,
+                    blastEffect: " Pulse_Cannon_Tank_Self_Destruct_Explosion ",
+                },
+                {
+                    type: "SELF_DESTRUCT",
+                    expirationSeconds: 2,
+                    blastEffect: null,
+                },
+            ],
+        });
+
+        assert.deepEqual(names, [
+            "Pulse_Cannon_Tank_Overheat",
+            "Pulse_Cannon_Tank_Self_Destruct_Explosion",
+        ]);
+    });
 });

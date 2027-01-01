@@ -21,6 +21,7 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 public sealed class AbilitySectionBuilder(IMessageCatalog messages)
 {
     private const string BlastType = "BLAST";
+    private const string SelfDestructType = "SELF_DESTRUCT";
 
     /// <summary>
     ///     The abilities the subject declares, with whatever each one drives on the model.
@@ -44,7 +45,7 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         List<PreviewProblem> problems,
         IIconLookup? icons = null,
         ILocalisationIndex? localisation = null,
-        TroopDropSource? troops = null)
+        AbilitySpawnSource? spawn = null)
     {
         var declared = UnitAbilityReader.Read(effective.FragmentOf(EncyclopediaTags.UnitAbilitiesData));
 
@@ -79,9 +80,10 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                     ? BlastCharge(effective)
                     : null)
             {
-                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, troops)),
+                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, spawn)),
                 CountdownClip = AbilityClips.CountdownOf(ability.Type,
-                    EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")), animations)
+                    EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")), animations),
+                BlastEffect = SelfDestructBlast(ability, spawn)
             };
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation
@@ -106,18 +108,39 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
     ///     over the bones of its <c>Owner_Attachment_Bone</c> list the model has. See
     ///     <see cref="AbilityClips.TroopDrops" />.
     /// </summary>
-    private static int TroopDrops(UnitAbility ability, TroopDropSource? troops)
+    private static int TroopDrops(UnitAbility ability, AbilitySpawnSource? spawn)
     {
-        if (troops is null)
+        if (spawn is null)
             return 1;
 
         var spawned = ability.Tag("Spawned_Object_Type")?.Trim();
-        var units = string.IsNullOrEmpty(spawned) ? 0 : troops.UnitsOf(spawned);
+        var units = string.IsNullOrEmpty(spawned) ? 0 : spawn.UnitsOf(spawned);
         var bones = (ability.Tag("Owner_Attachment_Bone") ?? string.Empty)
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Count(troops.HasBone);
+            .Count(spawn.HasBone);
 
         return AbilityClips.TroopDrops(units, bones);
+    }
+
+    /// <summary>
+    ///     The particle a self-destruct's blast goes off with: what its <c>Spawned_Object_Type</c> ends
+    ///     with where it is created. Null for every other ability.
+    /// </summary>
+    /// <remarks>
+    ///     Measured in the game: when a self-destruct's countdown is over, the ability's spawned object
+    ///     is created where the unit is, and the unit is killed after it. A self-destruct without a time
+    ///     to count does nothing. See <see cref="ProjectileSectionBuilder.BlastParticle" />.
+    /// </remarks>
+    private static string? SelfDestructBlast(UnitAbility ability, AbilitySpawnSource? spawn)
+    {
+        if (spawn is null
+            || !ability.Type.Trim().Equals(SelfDestructType, StringComparison.OrdinalIgnoreCase)
+            || EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")) is not > 0)
+            return null;
+
+        return ability.Tag("Spawned_Object_Type")?.Trim() is { Length: > 0 } spawned
+            ? spawn.BlastOf(spawned)
+            : null;
     }
 
     /// <summary>

@@ -318,7 +318,8 @@
       "IconDataUri": "data:image/png;base64,<sha256=D1A4384F146288FF312608300B712F46ECF4607EEA9ADDAF52F8319D32CBD20F;bytes=1382>",
       "ChargeUpSeconds": null,
       "SequenceClips": [],
-      "CountdownClip": null
+      "CountdownClip": null,
+      "BlastEffect": null
     }
   ],
   "DeathClones": [],

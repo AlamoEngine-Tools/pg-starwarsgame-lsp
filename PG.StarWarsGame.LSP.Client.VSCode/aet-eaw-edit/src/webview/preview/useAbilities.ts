@@ -33,6 +33,9 @@ const HULL_PART = "hull";
 /** The id of the effect an ability starts, so the one it holds is the one taken away. */
 const effectId = (type: string): string => `ability:${type}`;
 
+/** The id of the blast an ability ends with: an event, so each one has its own. */
+const blastId = (type: string): string => `abilityblast:${type}:${Date.now()}`;
+
 /** What useAbilities reads from the rest of the preview. */
 export interface AbilitiesInputs {
     scene: PreviewScene | null;
@@ -155,8 +158,11 @@ export function useAbilities({
 
             // A self-destruct counts down. Measured in the game: its own clip starts so far in
             // that it ends with the countdown, the model's light turns red over it, and at its
-            // end the unit is destroyed. Switched off under way, the light flashes and goes back
-            // and nothing is destroyed. The key lets go with the unit, and what it held goes too.
+            // end the ability's spawned object is created where the unit is and the unit is
+            // destroyed after it, its red light gone with it. That object is a projectile with no
+            // way to fly, which goes off at once: the blast the row carries. Switched off under
+            // way, the light flashes and goes back and nothing is destroyed. The key lets go with
+            // the unit, and what it held goes too.
             const countdown =
                 declared === undefined ? null : countdownSeconds(declared);
 
@@ -178,10 +184,24 @@ export function useAbilities({
                 }
 
                 animation?.light.startSelfDestruct(countdown, () => {
-                    const { cancelEffect, finishOff } = laterRef.current();
+                    const { playEffect, cancelEffect, finishOff } =
+                        laterRef.current();
 
                     if (effect !== null) {
                         cancelEffect(effectId(type));
+                    }
+
+                    // On no part and no bone: where the unit stands, as its own death blast is.
+                    const blast = (declared?.blastEffect ?? "").trim();
+
+                    if (blast !== "") {
+                        playEffect(
+                            blastId(type),
+                            blast,
+                            undefined,
+                            undefined,
+                            true,
+                        );
                     }
 
                     finishOff();

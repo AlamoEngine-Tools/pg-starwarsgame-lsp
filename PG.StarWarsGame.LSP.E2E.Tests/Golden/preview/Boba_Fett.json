@@ -379,7 +379,8 @@
       "IconDataUri": "data:image/png;base64,<sha256=15F284003522D1E09C70150063838F9F3B112272A2ACCF6C9C4F40CA9356B27C;bytes=1393>",
       "ChargeUpSeconds": null,
       "SequenceClips": [],
-      "CountdownClip": null
+      "CountdownClip": null,
+      "BlastEffect": null
     },
     {
       "Type": "JET_PACK",
@@ -397,7 +398,8 @@
       "IconDataUri": "data:image/png;base64,<sha256=EC3D7A10D8DA5BB565F981D981A383ECB939CB87D627B157D0E71C45649AB01C;bytes=1428>",
       "ChargeUpSeconds": null,
       "SequenceClips": [],
-      "CountdownClip": null
+      "CountdownClip": null,
+      "BlastEffect": null
     }
   ],
   "DeathClones": [],

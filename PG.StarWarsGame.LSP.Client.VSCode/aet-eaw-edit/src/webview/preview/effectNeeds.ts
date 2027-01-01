@@ -69,6 +69,8 @@ export function sceneEffectNames(scene: SceneEffects): string[] {
 
     for (const ability of scene.abilities ?? []) {
         add(abilityEffect(ability)?.name);
+        // The blast a self-destruct ends with: it goes off in the moment the unit dies.
+        add(ability.blastEffect);
     }
 
     for (const clone of scene.deathClones ?? []) {

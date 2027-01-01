@@ -410,7 +410,8 @@
         "ev_at-at_rope_lift_00.ala",
         "ev_at-at_undeploy_00.ala"
       ],
-      "CountdownClip": null
+      "CountdownClip": null,
+      "BlastEffect": null
     }
   ],
   "DeathClones": [

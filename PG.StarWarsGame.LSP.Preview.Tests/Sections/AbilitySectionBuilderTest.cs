@@ -164,6 +164,54 @@ public sealed class AbilitySectionBuilderTest
             .Abilities(Unit(counting), [], ["unit_idle_00"], [])[0].CountdownClip);
     }
 
+    /// <summary>
+    ///     A self-destruct ends with a blast. Measured in the game: when the countdown is over, the
+    ///     ability's spawned object is created where the unit is, and the unit is killed after it. The
+    ///     row carries the particle that object goes off with, for a self-destruct with a time to count
+    ///     and for no other ability.
+    /// </summary>
+    [Fact]
+    public void Abilities_GiveASelfDestructTheParticleItsSpawnedObjectGoesOffWith()
+    {
+        const string blasting = """
+                                <Unit_Abilities_Data>
+                                    <Unit_Ability>
+                                        <Type>SELF_DESTRUCT</Type>
+                                        <Expiration_Seconds>2</Expiration_Seconds>
+                                        <Spawned_Object_Type> Blast_Projectile </Spawned_Object_Type>
+                                    </Unit_Ability>
+                                    <Unit_Ability>
+                                        <Type>SELF_DESTRUCT</Type>
+                                        <Spawned_Object_Type>Blast_Projectile</Spawned_Object_Type>
+                                    </Unit_Ability>
+                                    <Unit_Ability>
+                                        <Type>DEPLOY_TROOPERS</Type>
+                                        <Expiration_Seconds>2</Expiration_Seconds>
+                                        <Spawned_Object_Type>Blast_Projectile</Spawned_Object_Type>
+                                    </Unit_Ability>
+                                    <Unit_Ability>
+                                        <Type>SELF_DESTRUCT</Type>
+                                        <Expiration_Seconds>2</Expiration_Seconds>
+                                    </Unit_Ability>
+                                </Unit_Abilities_Data>
+                                """;
+        var spawn = new AbilitySpawnSource(_ => 0, _ => false,
+            type => type == "Blast_Projectile" ? "Big_Explosion" : null);
+
+        var abilities = new AbilitySectionBuilder(TestCatalogues.English)
+            .Abilities(Unit(blasting), [], [], [], spawn: spawn);
+
+        Assert.Equal("Big_Explosion", abilities[0].BlastEffect);
+        // Without a time to count the self-destruct does nothing, and a troop deployment's spawned
+        // object is its company.
+        Assert.Null(abilities[1].BlastEffect);
+        Assert.Null(abilities[2].BlastEffect);
+        // No spawned object named, and nothing to ask about one.
+        Assert.Null(abilities[3].BlastEffect);
+        Assert.Null(new AbilitySectionBuilder(TestCatalogues.English)
+            .Abilities(Unit(blasting), [], [], [])[0].BlastEffect);
+    }
+
     /// <summary>A troop deployment plays the clips its model brings, in the game's order, and skips the others.</summary>
     [Fact]
     public void Abilities_PlayOnlyTheTroopDeploymentClipsTheModelBrings()
@@ -193,13 +241,14 @@ public sealed class AbilitySectionBuilderTest
     public void Abilities_RepeatTheTroopDropUntilTheCompanyIsOut(int units, string modelBones, int drops)
     {
         var bones = modelBones.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        var troops = new TroopDropSource(
+        var spawn = new AbilitySpawnSource(
             type => type == "Trooper_Company" ? units : 0,
-            bone => bones.Contains(bone, StringComparer.OrdinalIgnoreCase));
+            bone => bones.Contains(bone, StringComparer.OrdinalIgnoreCase),
+            _ => null);
 
         var abilities = new AbilitySectionBuilder(TestCatalogues.English).Abilities(Unit(FourAbilities), [],
             ["unit_deploy_00", "unit_rope_drop_00", "unit_troopdrop_00", "unit_rope_lift_00", "unit_undeploy_00"],
-            [], troops: troops);
+            [], spawn: spawn);
 
         string[] expected =
         [

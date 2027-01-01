@@ -202,9 +202,11 @@ public sealed class PreviewSceneBuilder(
             _abilities.Abilities(effective, particles,
                 animations, problems,
                 icons, index.Localisation,
-                new TroopDropSource(
+                new AbilitySpawnSource(
                     type => CompanyUnits(resolver.Resolve(type, GameTypeNames.GameObjectType)),
-                    bone => HardpointBoneModelResolver.ModelHasBone(index, hull, bone))),
+                    bone => HardpointBoneModelResolver.ModelHasBone(index, hull, bone),
+                    type => ProjectileSectionBuilder.BlastParticle(
+                        resolver.Resolve(type, GameTypeNames.GameObjectType)))),
             _damage.DeathClones(index, resolver, effective, problems),
             DamageSectionBuilder.SpinAway(effective),
             effective.ValueOf("Death_Explosions"),

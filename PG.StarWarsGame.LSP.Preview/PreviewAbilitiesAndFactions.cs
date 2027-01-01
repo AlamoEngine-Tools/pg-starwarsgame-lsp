@@ -93,6 +93,12 @@ public sealed record PreviewAbility(
     ///     self-destruct's. Null for an ability with none and where the model has none.
     /// </summary>
     public string? CountdownClip { get; init; }
+
+    /// <summary>
+    ///     The particle the ability's blast goes off with where the unit is: what a self-destruct's
+    ///     spawned object ends with when the countdown is over. Null for an ability with none.
+    /// </summary>
+    public string? BlastEffect { get; init; }
 }
 
 /// <summary>A faction's colours, for the colourisation controls.</summary>
