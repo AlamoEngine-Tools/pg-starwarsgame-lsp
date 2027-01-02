@@ -164,3 +164,42 @@ export async function pressEffectEye(at: number): Promise<void> {
         row.querySelector<HTMLButtonElement>(".row-eye")!.click();
     }, at);
 }
+
+/** A turret's handle by the radius of each track and of the knob on it, in the scene's units. */
+export interface TurretSizes {
+    id: string;
+    yawTrack: number;
+    yawKnob: number;
+    pitchTrack: number;
+    pitchKnob: number;
+}
+
+/** The model's span and every turret handle's sizes, once a frame has placed the handles. Run inside the preview. */
+export async function turretSizes(): Promise<{ span: number; handles: TurretSizes[] }> {
+    await browser.waitUntil(
+        async () =>
+            browser.execute(
+                () => (window as unknown as { aetDebugViewport: any }).aetDebugViewport.turret.turretHandleNodes.size > 0,
+            ),
+        { timeout: 30_000, interval: 250, timeoutMsg: "The unit has no turret handle" },
+    );
+    await browser.executeAsync((done: () => void) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        const sizes = (part: any): { track: number; knob: number } => {
+            const at = part.knob.position.clone();
+            part.knob.geometry.computeBoundingSphere();
+            return {
+                track: part.radius * Math.abs(part.anchor.getWorldScale(at).x),
+                knob: part.knob.geometry.boundingSphere.radius * Math.abs(part.knob.getWorldScale(at).x),
+            };
+        };
+        const handles: TurretSizes[] = [];
+        for (const [id, nodes] of v.turret.turretHandleNodes) {
+            const yaw = sizes(nodes.yaw);
+            const pitch = sizes(nodes.pitch);
+            handles.push({ id, yawTrack: yaw.track, yawKnob: yaw.knob, pitchTrack: pitch.track, pitchKnob: pitch.knob });
+        }
+        return { span: v.cameraRig.modelSpan(), handles };
+    });
+}

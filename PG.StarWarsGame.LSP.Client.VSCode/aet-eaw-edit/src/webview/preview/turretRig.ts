@@ -24,6 +24,8 @@ import {
 } from "./fireArc";
 import {
     elevationRadius,
+    KNOB_TRACK_FRACTION,
+    knobRadius,
     trackRadius,
     trackSegments,
     stopTicks,
@@ -169,9 +171,7 @@ const TURRET_KNOB_HOVER_MATERIAL = new THREE.MeshBasicMaterial({
 /** Enough to read a 45-degree arc as a curve; a full ring gets the same step. */
 const TURRET_TRACK_SEGMENTS = 48;
 
-/** The knob, and the stop ticks, as a fraction of the track radius. */
-const TURRET_KNOB_FRACTION = 0.08;
-
+/** The stop ticks, as a fraction of the track radius. */
 const TURRET_STOP_TICK_FRACTION = 0.18;
 
 /** How far a drag turns the turret. A degree every two pixels is a full sweep across a wide panel. */
@@ -343,6 +343,11 @@ interface TurretHandleParts {
     knob: THREE.Mesh;
     radius: number;
     range: TurretAxisRange;
+    /**
+     * The model's span the knob was last held to, in the model's own units; none before the first.
+     * See `sizeKnob`.
+     */
+    sizedFor: number | null;
 }
 
 /** A flat `[x, y, z, ...]` buffer as a geometry, which is all any of these lines need. */
@@ -1039,9 +1044,7 @@ export class TurretRig {
             this.hoveredTurret = null;
         }
 
-        // In the model's own units, as the tracks are: the span is measured in the world.
-        const span =
-            this.context.cameraRig.modelSpan() / this.context.modelScale;
+        const span = this.modelSpan();
         const parts = this.partBones();
 
         for (const handle of handles) {
@@ -1310,7 +1313,8 @@ export class TurretRig {
         stops.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
         const knob = new THREE.Mesh(
-            new THREE.SphereGeometry(radius * TURRET_KNOB_FRACTION, 12, 8),
+            // At the share of its track. What the model allows it is its scale: see `sizeKnob`.
+            new THREE.SphereGeometry(radius * KNOB_TRACK_FRACTION, 12, 8),
             look.knob,
         );
         knob.renderOrder = TURRET_HANDLE_RENDER_ORDER;
@@ -1333,7 +1337,7 @@ export class TurretRig {
         anchor.add(track);
         (bone.parent ?? bone).add(anchor);
 
-        const parts = {
+        const parts: TurretHandleParts = {
             anchor,
             bone,
             followsYaw,
@@ -1342,10 +1346,37 @@ export class TurretRig {
             knob,
             radius,
             range,
+            sizedFor: null,
         };
+        this.sizeKnob(parts, this.modelSpan());
         this.placeTurretAnchor(parts);
 
         return parts;
+    }
+
+    /** The model's span in the model's own units, as the tracks are: it is measured in the world. */
+    private modelSpan(): number {
+        return this.context.cameraRig.modelSpan() / this.context.modelScale;
+    }
+
+    /**
+     * Holds a knob to the size the model allows it: see `knobRadius`.
+     *
+     * By the knob's scale, and asked again every frame, rather than once when the handle is built. The
+     * span is not settled then: a turret model that lands before its hull is the whole model for that
+     * moment, and the span measured then is its own. A knob held to that one stayed small on a hull
+     * a hundred times its size.
+     */
+    private sizeKnob(parts: TurretHandleParts, span: number): void {
+        if (parts.sizedFor === span) {
+            return;
+        }
+
+        parts.sizedFor = span;
+        parts.knob.scale.setScalar(
+            knobRadius(parts.radius, span) /
+                (parts.radius * KNOB_TRACK_FRACTION),
+        );
     }
 
     /**
@@ -1353,10 +1384,15 @@ export class TurretRig {
      *
      * Every frame rather than only when a knob moves, because three other things move turret bones:
      * the sweep, a clip, and the rest angle the XML declares. A track that only caught up on a drag
-     * would lag behind all three.
+     * would lag behind all three. And the model's span, which a knob is held to, changes when a part
+     * lands.
      */
     placeTurretAnchors(): void {
+        const span = this.modelSpan();
+
         for (const nodes of this.turretHandleNodes.values()) {
+            this.sizeKnob(nodes.yaw, span);
+            this.sizeKnob(nodes.pitch, span);
             this.placeTurretAnchor(nodes.yaw);
             this.placeTurretAnchor(nodes.pitch);
         }

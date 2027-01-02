@@ -81,11 +81,12 @@ const anchorsUnder = (node: THREE.Object3D): THREE.Object3D[] =>
 /**
  * Turrets in front of a real camera, for hover: each a bone under a mount with a 4-unit box mesh, at the
  * position given. The camera stands 30 units out on +Z looking at the origin; the canvas is 100 px square.
- * The whole model is drawn at `modelScale`.
+ * The whole model is drawn at `modelScale`, and `span` is what the camera rig measures it at, in the world.
  */
 function hoverRig(
     turrets: { name: string; at: [number, number, number] }[],
     modelScale = 1,
+    span: () => number = () => 10,
 ): {
     rig: TurretRig;
     part: LoadedPart;
@@ -141,7 +142,7 @@ function hoverRig(
         canvas,
         modelRoot: root,
         parts: new Map([["p", part]]),
-        cameraRig: { modelSpan: () => 10 },
+        cameraRig: { modelSpan: span },
         levels: { drawn: () => true },
         animation: { active: { restPose: new Map() } },
         modelScale,
@@ -194,6 +195,18 @@ function knobOut(mount: THREE.Object3D): number {
     return knob!
         .getWorldPosition(new THREE.Vector3())
         .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
+}
+
+/** The radius a handle's yaw knob is drawn with, in the world. */
+function knobSize(mount: THREE.Object3D): number {
+    mount.updateMatrixWorld(true);
+    const knob = knobOf(anchorsUnder(mount)[0]) as THREE.Mesh;
+    knob.geometry.computeBoundingSphere();
+
+    return (
+        knob.geometry.boundingSphere!.radius *
+        knob.getWorldScale(new THREE.Vector3()).x
+    );
 }
 
 /** The knob of the handle that hangs on an anchor. */
@@ -741,6 +754,82 @@ describe("TurretRig", () => {
             );
         });
     }
+
+    // The 4-unit box reaches the square root of 12 from its bone, so its track is 3.81 and eight
+    // hundredths of it 0.305.
+    it("leaves a knob at eight hundredths of its track on a model large enough for it", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => 100,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.08 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // Measured on the SPMAT walker, whose turret bone carries most of it: knobs of 5.9 and 7.6
+    // hundredths of the walker's span. Here the turret is most of a model 5 units across.
+    it("holds a knob to 3.2 hundredths of the model's span, however large its track", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => 5,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.032 * 5) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // The span is measured in the world and the track in the model's own units: a model drawn twice
+    // as large has twice the span, and its knob twice the radius.
+    it("holds a knob to the span of a model drawn at another scale", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            2,
+            () => 10,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.032 * 10) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // A turret's model can land before its hull and is the whole model for that moment, so the span
+    // measured while its handle is built is its own. The hull's span is the one that counts.
+    it("sizes a knob again once the model's span is measured anew", () => {
+        let span = 5;
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => span,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        assert.ok(
+            Math.abs(knobSize(mount) - 0.032 * 5) < 1e-6,
+            `held to the turret's own span: ${knobSize(mount)}`,
+        );
+
+        span = 100;
+        rig.placeTurretAnchors();
+
+        assert.ok(
+            Math.abs(knobSize(mount) - 0.08 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob's radius is ${knobSize(mount)}`,
+        );
+    });
 
     // Measured on the AT-AT: the head its turret bone carries reaches 21 units, and the muzzle
     // flashes, ordinary meshes on bones the model file hides, reach 30. Sized by the flashes, the

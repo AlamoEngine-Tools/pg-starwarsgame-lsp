@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<PrvRootUnits>
+<!-- Its turret bone is the model's root bone, which carries the whole model: the unit turns and elevates as one
+     piece, and its turret's track runs round all of it. No shipped unit names the root bone. -->
+<SpaceUnit Name="Prv_Root_Turret">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Prv_root_turret.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<SpaceBehavior>TARGETING, TURRET, WEAPON</SpaceBehavior>
+<Turret_Rotate_Extent_Degrees>10</Turret_Rotate_Extent_Degrees>
+<Turret_Elevate_Extent_Degrees>90</Turret_Elevate_Extent_Degrees>
+<Turret_Bone_Name>root</Turret_Bone_Name>
+</SpaceUnit>
+</PrvRootUnits>

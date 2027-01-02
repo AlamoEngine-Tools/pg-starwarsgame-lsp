@@ -9,10 +9,13 @@
 // bone, and only its traverse knob could be taken.
 // And both tracks were one cyan: each is drawn in the colour of the axis it turns about, as the scene draws its
 // axes - green for the traverse about the up axis, red for the elevation about the turret's side axis.
+// And a knob was eight hundredths of its track whatever that came to: on the SPMAT walker, whose turret bone
+// carries most of it, balls of 5.9 and 7.6 hundredths of the whole walker. A knob is no larger than 3.2
+// hundredths of the model's span; the T4B tank's, at 3.1, keep their size.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
-import { modelShown, openUnit } from "./unitPreview.js";
+import { modelShown, openUnit, turretSizes } from "./unitPreview.js";
 
 interface Handles {
     /** The model's span as the preview remembers it, and measured anew. */
@@ -161,19 +164,45 @@ describe("PRV-125", () => {
 
     it("draws the T4B's elevation track round its barrel bone, not at the size of the traverse track", async () => {
         await openUnit("T4B_Tank");
-        const read = await inNewestWebview(async () => {
+        const [read, sizes] = await inNewestWebview(async () => {
             await modelShown();
-            return elevation();
+            return [await elevation(), await turretSizes()] as const;
         });
         await closeAll();
 
-        console.log("PRV-125: " + JSON.stringify(read));
+        console.log("PRV-125: " + JSON.stringify(read) + " " + JSON.stringify(sizes));
         expect(read).not.toBeNull();
         // The barrel bone carries a little at the gun tip; the turret bone carries the whole turret.
         expect(read!.own).toBeGreaterThan(0);
         expect(read!.pitch).toBeLessThan(read!.yaw);
         // No farther out than the farthest corner of what the bone carries, with the track's tenth.
         expect(read!.pitch).toBeLessThanOrEqual(1.1 * Math.sqrt(3) * read!.own + 0.01);
+        // Its knobs are eight hundredths of their tracks: the traverse knob comes to 3.1 hundredths of the
+        // tank's span, just under the most a knob may be.
+        expect(sizes.handles).toHaveLength(1);
+        const [tank] = sizes.handles;
+        expect(tank.yawKnob).toBeLessThan(0.032 * sizes.span);
+        expect(Math.abs(tank.yawKnob - 0.08 * tank.yawTrack)).toBeLessThan(0.01);
+        expect(Math.abs(tank.pitchKnob - 0.08 * tank.pitchTrack)).toBeLessThan(0.01);
+    });
+
+    it("holds the SPMAT walker's knobs to 3.2 hundredths of its span", async () => {
+        await openUnit("SPMAT_Walker");
+        const sizes = await inNewestWebview(async () => {
+            await modelShown();
+            return turretSizes();
+        });
+        await closeAll();
+
+        console.log("PRV-125: " + JSON.stringify(sizes));
+        expect(sizes.handles).toHaveLength(1);
+        const [walker] = sizes.handles;
+        const most = 0.032 * sizes.span;
+        // Eight hundredths of either track is more than the walker allows, so both knobs stand at the most.
+        expect(0.08 * walker.yawTrack).toBeGreaterThan(most);
+        expect(0.08 * walker.pitchTrack).toBeGreaterThan(most);
+        expect(Math.abs(walker.yawKnob - most)).toBeLessThan(0.001 * sizes.span);
+        expect(Math.abs(walker.pitchKnob - most)).toBeLessThan(0.001 * sizes.span);
     });
 
     for (const unit of ["AT_AT_Walker", "Gargantuan_Battle_Platform"]) {

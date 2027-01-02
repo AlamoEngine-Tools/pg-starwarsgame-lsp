@@ -167,6 +167,37 @@ export function trackRadius(modelSpan: number, turretReach: number): number {
 const TRACK_REACH_MARGIN = 1.1;
 
 /**
+ * How large the knob on a track is: a share of the track, and never more than a share of the model.
+ *
+ * A track is sized by what its turret bone carries, and a knob by its track. Where the bone carries most
+ * of the model the track runs round all of it, and a knob of that share is a ball the size of a turret:
+ * measured on the shipped units, 7.6 hundredths of the model's span on the SPMAT walker and 6.2 on the
+ * Canderous assault tank, and as much on a unit that names its model's root bone as the turret bone.
+ * Most turrets are far below the limit - those of a capital ship at a tenth of a hundredth - and keep
+ * the share of their track.
+ *
+ * Both lengths are in the model's own units, before the scale it is drawn at.
+ */
+export function knobRadius(track: number, modelSpan: number): number {
+    return Math.min(
+        track * KNOB_TRACK_FRACTION,
+        modelSpan * KNOB_SPAN_FRACTION,
+    );
+}
+
+/** The knob as a fraction of its track's radius. */
+export const KNOB_TRACK_FRACTION = 0.08;
+
+/**
+ * The most a knob may be, as a fraction of the model's span.
+ *
+ * Judged on pictures of the shipped units. Nine stand above it and are held to it, up to the SPMAT
+ * walker's 7.6 hundredths; the T4B tank's traverse knob, at 3.1, is the largest that keeps the share of
+ * its track.
+ */
+export const KNOB_SPAN_FRACTION = 0.032;
+
+/**
  * How large the elevation track is: as its own bone sizes it, and larger where that would put its knob
  * on the traverse knob.
  *

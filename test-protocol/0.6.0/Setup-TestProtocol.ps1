@@ -23,8 +23,8 @@
     there, PRV-59 copies a model from there twice under renamed textures and generates PNG, TGA and DDS
     textures for them, and PRJ-24, PRJ-25, XML-29 and XML-30 copy the
     repository's e2e-workspace-load-order to C:\temp\aet-test-load-order, which they edit. XML-34 copies a
-    model from the local game workspace, PRV-111 two of the FoC one, and PRV-112 a model whose copy it gives an
-    effect with a detail level in its name.
+    model from the local game workspace, PRV-111 two of the FoC one, PRV-112 a model whose copy it gives an
+    effect with a detail level in its name, and PRV-136 a model whose root bone its unit turns.
 
 .PARAMETER Test
     One test id, e.g. XML-14. Omit to set up every test.
@@ -316,6 +316,15 @@ function Invoke-Extra([string] $testId) {
                 Copy-Item (Join-Path $models 'Pe_missile_ship.alo') (Join-Path $dest 'Pe_misship.alo') -Force
             }
             else { Write-Warning "PRV-112: Ev_missile_ship.alo is not in $models; the models are missing." }
+        }
+        'PRV-136' {
+            # A model with muzzle bones, which the fixture's unit turns and elevates by its root bone: the T4B
+            # tank's, whose root bone stands far enough from its ends that a track round all of it is most of
+            # the model's span. Copied from the local game workspace, so no game file is part of the fixture.
+            $source = Join-Path $repo 'eaw\Data\Art\Models\Rv_t4btank.alo'
+            $dest = 'C:\temp\aet-test-PRV-root\Data\Art\Models\Prv_root_turret.alo'
+            if (Test-Path $source) { Copy-Item $source $dest -Force }
+            else { Write-Warning "PRV-136: $source not found; $dest is missing." }
         }
         'PRV-93' {
             # A texture of each format at its own size, a DDS cut off in its header and one cut off after it:

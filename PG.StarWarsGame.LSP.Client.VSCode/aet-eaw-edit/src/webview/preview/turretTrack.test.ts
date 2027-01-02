@@ -8,6 +8,7 @@ import { axisRange } from "./turretHandles";
 import {
     elevationRadius,
     knobPoint,
+    knobRadius,
     reachOf,
     stopTicks,
     trackPlane,
@@ -185,6 +186,42 @@ describe("trackRadius", () => {
         assert.ok(
             trackRadius(600, 0) < 600 / 8,
             `${trackRadius(600, 0)} is not a small part of the hull`,
+        );
+    });
+});
+
+describe("knobRadius", () => {
+    // Measured on the T4B tank: a traverse track of 23.53 on a model 60.76 across. Its knob, at 3.1
+    // hundredths of the model, keeps the share of its track.
+    it("is eight hundredths of its track", () => {
+        close(
+            knobRadius(23.53, 60.76),
+            0.08 * 23.53,
+            "the T4B tank's traverse knob",
+        );
+        close(
+            knobRadius(16.99, 1231.88),
+            0.08 * 16.99,
+            "a turret of a capital ship",
+        );
+    });
+
+    // Measured on a turret whose bone is the model's root bone: tracks of 35.89 and 46.65 on a model
+    // 71.48 across, whose knobs came to 4.0 and 5.2 hundredths of it.
+    it("is never more than 3.2 hundredths of the model's span", () => {
+        close(
+            knobRadius(35.89, 71.48),
+            0.032 * 71.48,
+            "a traverse track round the whole model",
+        );
+        close(knobRadius(46.65, 71.48), 0.032 * 71.48, "its elevation track");
+    });
+
+    it("keeps its share of a model drawn at another size", () => {
+        close(
+            knobRadius(358.9, 714.8),
+            10 * knobRadius(35.89, 71.48),
+            "ten times the model",
         );
     });
 });

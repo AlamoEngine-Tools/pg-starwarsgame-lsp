@@ -895,6 +895,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Turret handles on one spot** - on a turret that turns and elevates about one point, such as the AT-AT's
   head, both knobs stood on the same spot and only the traverse could be dragged. The elevation track runs
   outside the traverse track where the two knobs would meet
+- **Turret knobs as large as a turret** - a turret whose bone carries most of its model, such as the SPMAT
+  walker's, has a track round nearly the whole unit, and its two knobs were drawn as balls up to eight
+  hundredths of the model across. A knob is no larger than 3.2 hundredths of the model's span
 - **Skinned model opening off-centre** - the preview's camera aimed beside a model whose hull is skinned, so
   a tall one such as the AT-AT opened cut off at the top of the view. The camera frames the model where its
   bones stand it
