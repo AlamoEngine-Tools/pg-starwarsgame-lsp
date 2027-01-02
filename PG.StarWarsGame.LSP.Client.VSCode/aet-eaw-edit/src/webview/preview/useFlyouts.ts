@@ -82,6 +82,8 @@ export function useFlyouts({
         abilityInfoRef,
     );
     const [hardpointSearchPressed, setHardpointSearchPressed] = useState(false);
+    /* The same for the Effect groups tree's magnifier. */
+    const [effectSearchPressed, setEffectSearchPressed] = useState(false);
 
     /**
      * The scene flyout's box.
@@ -215,6 +217,8 @@ export function useFlyouts({
         abilityInfoAt,
         hardpointSearchPressed,
         setHardpointSearchPressed,
+        effectSearchPressed,
+        setEffectSearchPressed,
         worldRef,
         animationSetOpen,
         setAnimationSetOpen,

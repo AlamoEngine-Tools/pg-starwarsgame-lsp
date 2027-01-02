@@ -620,7 +620,10 @@
       "Name": "Boost Shield Power",
       "Description": "Boost shield regeneration for a short duration.  While shields are boosted, ships move and fire at a slower rate.",
       "IconDataUri": "data:image/png;base64,<sha256=945F7FE7721198B1AD2499258C87FD688B9A2F5889F3934C881B182FA9CB47D8;bytes=1930>",
-      "ChargeUpSeconds": null
+      "ChargeUpSeconds": null,
+      "SequenceClips": [],
+      "CountdownClip": null,
+      "BlastEffect": null
     }
   ],
   "DeathClones": [

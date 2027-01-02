@@ -468,6 +468,7 @@ export class PreviewViewport {
         // The subject's cloak coming in or going, and its shadow volumes with it - see
         // `cloakFade.ts`. The shadow map is not the cloak's.
         this.animation.cloak.step(dt);
+        this.animation.light.step(dt);
         this.rules.setCloakShadowsOff(this.animation.cloak.volumesOff());
         if (this.rules.stepBlast(dt)) {
             this.onRowsSwitched?.();

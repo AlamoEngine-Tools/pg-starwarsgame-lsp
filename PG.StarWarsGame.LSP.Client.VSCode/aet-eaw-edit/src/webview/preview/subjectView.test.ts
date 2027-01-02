@@ -68,6 +68,9 @@ const touched: SubjectView = {
     boneFilter: "HP_",
     boneFilterMode: "regex",
     collapsed: new Set(["Root"]),
+    openEffectGroups: new Set(["family:engines"]),
+    effectFilter: "pe_",
+    effectFilterMode: "wildcard",
     emitters: ["Smoke"],
     hiddenEmitters: new Set([0]),
     hiddenWeapons: new Set(["HP_Laser_01"]),
@@ -173,6 +176,31 @@ describe("the subject on screen", () => {
         });
 
         assert.equal(next.mode, "gameplay");
+    });
+
+    it("keeps the unfolded effect groups through a refresh", () => {
+        const next = subjectViewReducer(touched, {
+            type: "sceneArrived",
+            arrival: arrival({ scene: first, refresh: true }),
+        });
+
+        assert.deepEqual(next.openEffectGroups, new Set(["family:engines"]));
+    });
+
+    it("keeps the search of the effect groups through a refresh, and drops it for a new subject", () => {
+        const refreshed = subjectViewReducer(touched, {
+            type: "sceneArrived",
+            arrival: arrival({ scene: first, refresh: true }),
+        });
+        const next = subjectViewReducer(touched, {
+            type: "sceneArrived",
+            arrival: arrival({ scene: second }),
+        });
+
+        assert.equal(refreshed.effectFilter, "pe_");
+        assert.equal(refreshed.effectFilterMode, "wildcard");
+        assert.equal(next.effectFilter, "");
+        assert.equal(next.effectFilterMode, "text");
     });
 
     it("changes one value, and nothing when it is the same", () => {

@@ -291,6 +291,14 @@ export interface ModelPreviewRefetchEffects {
     type: "refetchEffects";
 }
 
+/**
+ * The editor's Select All ran on this preview's tab. The page decides what it selects: the rows its
+ * model tree lists, or nothing of its own while a field has the keys.
+ */
+export interface ModelPreviewSelectAll {
+    type: "selectAll";
+}
+
 export type ModelPreviewToWebview =
     | ModelPreviewScene
     | ModelPreviewGlb
@@ -303,4 +311,5 @@ export type ModelPreviewToWebview =
     | ModelPreviewViewerSettings
     | ModelPreviewProjectile
     | ModelPreviewFeatures
-    | ModelPreviewRefetchEffects;
+    | ModelPreviewRefetchEffects
+    | ModelPreviewSelectAll;

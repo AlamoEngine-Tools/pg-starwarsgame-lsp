@@ -21,6 +21,7 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 public sealed class AbilitySectionBuilder(IMessageCatalog messages)
 {
     private const string BlastType = "BLAST";
+    private const string SelfDestructType = "SELF_DESTRUCT";
 
     /// <summary>
     ///     The abilities the subject declares, with whatever each one drives on the model.
@@ -43,7 +44,8 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         IReadOnlyList<string> animations,
         List<PreviewProblem> problems,
         IIconLookup? icons = null,
-        ILocalisationIndex? localisation = null)
+        ILocalisationIndex? localisation = null,
+        AbilitySpawnSource? spawn = null)
     {
         var declared = UnitAbilityReader.Read(effective.FragmentOf(EncyclopediaTags.UnitAbilitiesData));
 
@@ -71,12 +73,18 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                 EngineNumber.ReadFloat(ability.Tag("Recharge_Seconds")),
                 EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")),
                 bound.For(ability.Type),
-                animations.FirstOrDefault(IsDeploy),
-                animations.FirstOrDefault(IsUndeploy),
+                AbilityClips.DeployOf(ability.Type, animations),
+                AbilityClips.UndeployOf(ability.Type, animations),
                 Modifiers(ability),
                 ChargeUpSeconds: ability.Type.Equals(BlastType, StringComparison.OrdinalIgnoreCase)
                     ? BlastCharge(effective)
-                    : null);
+                    : null)
+            {
+                SequenceClips = AbilityClips.SequenceOf(ability.Type, animations, TroopDrops(ability, spawn)),
+                CountdownClip = AbilityClips.CountdownOf(ability.Type,
+                    EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")), animations),
+                BlastEffect = SelfDestructBlast(ability, spawn)
+            };
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation
             // KEYS and an icon NAME, none of which the client can do anything with. What it wants is
@@ -93,6 +101,46 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         }
 
         return abilities;
+    }
+
+    /// <summary>
+    ///     How often the ability's troop deployment drops: the units of its <c>Spawned_Object_Type</c>
+    ///     over the bones of its <c>Owner_Attachment_Bone</c> list the model has. See
+    ///     <see cref="AbilityClips.TroopDrops" />.
+    /// </summary>
+    private static int TroopDrops(UnitAbility ability, AbilitySpawnSource? spawn)
+    {
+        if (spawn is null)
+            return 1;
+
+        var spawned = ability.Tag("Spawned_Object_Type")?.Trim();
+        var units = string.IsNullOrEmpty(spawned) ? 0 : spawn.UnitsOf(spawned);
+        var bones = (ability.Tag("Owner_Attachment_Bone") ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Count(spawn.HasBone);
+
+        return AbilityClips.TroopDrops(units, bones);
+    }
+
+    /// <summary>
+    ///     The particle a self-destruct's blast goes off with: what its <c>Spawned_Object_Type</c> ends
+    ///     with where it is created. Null for every other ability.
+    /// </summary>
+    /// <remarks>
+    ///     Measured in the game: when a self-destruct's countdown is over, the ability's spawned object
+    ///     is created where the unit is, and the unit is killed after it. A self-destruct without a time
+    ///     to count does nothing. See <see cref="ProjectileSectionBuilder.BlastParticle" />.
+    /// </remarks>
+    private static string? SelfDestructBlast(UnitAbility ability, AbilitySpawnSource? spawn)
+    {
+        if (spawn is null
+            || !ability.Type.Trim().Equals(SelfDestructType, StringComparison.OrdinalIgnoreCase)
+            || EngineNumber.ReadFloat(ability.Tag("Expiration_Seconds")) is not > 0)
+            return null;
+
+        return ability.Tag("Spawned_Object_Type")?.Trim() is { Length: > 0 } spawned
+            ? spawn.BlastOf(spawned)
+            : null;
     }
 
     /// <summary>
@@ -149,19 +197,5 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         return UnitCloaks.Of(effective, element) is { } cloak
             ? new PreviewCloak(PreviewTagReader.Colour(cloak.Colour), cloak.TransitionSeconds)
             : null;
-    }
-
-    /// <summary>
-    ///     An <c>_undeploy</c> clip. Tested BEFORE the deploy one, because `undeploy` contains
-    ///     `deploy` and a naive check claims the same file for both.
-    /// </summary>
-    private static bool IsUndeploy(string name)
-    {
-        return name.Contains("_undeploy", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsDeploy(string name)
-    {
-        return !IsUndeploy(name) && name.Contains("_deploy", StringComparison.OrdinalIgnoreCase);
     }
 }

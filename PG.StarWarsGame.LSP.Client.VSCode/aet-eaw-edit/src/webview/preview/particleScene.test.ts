@@ -38,6 +38,25 @@ function context(
     return { particles, hardpoints };
 }
 
+/** Effects that are always on, one for each name, with the name as the id. */
+function named(...names: string[]): GroupingContext {
+    return context(
+        names.map((name, at) =>
+            particle({ id: `${name}#${at}`, systemRef: name, gate: "Always" }),
+        ),
+    );
+}
+
+/** What the grouping makes of a scene: each group's label with the names in it. */
+function grouped(scene: GroupingContext): Record<string, string[]> {
+    return Object.fromEntries(
+        particleGroups(scene).map((group) => [
+            group.label,
+            group.ids.map((id) => id.slice(0, id.lastIndexOf("#"))),
+        ]),
+    );
+}
+
 describe("effectPrefix", () => {
     it("reads the marker token an effect name starts with", () => {
         // The artist's convention, measured across both shipped trees: 66 `pe_`, 6 `pte_`, 5
@@ -241,43 +260,224 @@ describe("particleGroups", () => {
         ]);
     });
 
-    it("gathers what it cannot name under its own prefix, at two or more", () => {
-        // A mod's effects, or a shipped family nobody has named yet. The prefix is all that can be
-        // honestly said about them, so it is what the heading says.
-        const groups = particleGroups(
+    // The reported fault: the AT-AT's 23 effects stood under `P atat`, `P electricalstatic`,
+    // `P electricalstatic3`, `P explosion` and `P smoke`, the second word of their file names, and
+    // two of them in no group for being the only one of their name. These are its names as its
+    // model carries them, level suffixes and all.
+    it("groups what no family claims by what it is, not by a word of its file name", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "P_fire_med01",
+                    "p_electricalstatic_ALT1",
+                    "p_electricalstatic_ALT2",
+                    "p_smoke_small_sputter_ALT2",
+                    "p_smoke_small_thin_ALT1",
+                    "p_electricalstatic2_ALT2",
+                    "p_smoke_tiny_atat",
+                    "p_explosion_chain_atat",
+                    "p_electricalstatic3_ALT1",
+                    "P_ATAT_Die",
+                    "p_explosion_empire_atat00",
+                    "p_atat_die",
+                ),
+            ),
+            {
+                Death: ["P_ATAT_Die", "p_atat_die"],
+                Explosions: [
+                    "p_explosion_chain_atat",
+                    "p_explosion_empire_atat00",
+                ],
+                Fire: ["P_fire_med01"],
+                "Electrical damage": [
+                    "p_electricalstatic_ALT1",
+                    "p_electricalstatic_ALT2",
+                    "p_electricalstatic2_ALT2",
+                    "p_electricalstatic3_ALT1",
+                ],
+                Smoke: [
+                    "p_smoke_small_sputter_ALT2",
+                    "p_smoke_small_thin_ALT1",
+                    "p_smoke_tiny_atat",
+                ],
+            },
+        );
+    });
+
+    // Measured over both shipped trees: 3,340 models, 8,186 effects that no family claims, and the
+    // ten kinds hold 7,766 of them. These are names from that count, one kind each.
+    it("knows ten kinds by the words in a name", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "p_uwstation_death",
+                    "p_explosion_med01",
+                    "p_fire_small01",
+                    "p_girder_sparks00",
+                    "p_smoke_tiny01",
+                    "p_steam_small01",
+                    "p_girder_dust_med00",
+                    "p_debris01",
+                    "p_rb_station_damage",
+                    "p_blink_white",
+                ),
+            ),
+            {
+                Death: ["p_uwstation_death"],
+                Explosions: ["p_explosion_med01"],
+                Fire: ["p_fire_small01"],
+                "Electrical damage": ["p_girder_sparks00"],
+                Smoke: ["p_smoke_tiny01"],
+                Steam: ["p_steam_small01"],
+                Dust: ["p_girder_dust_med00"],
+                Debris: ["p_debris01"],
+                Damage: ["p_rb_station_damage"],
+                Lights: ["p_blink_white"],
+            },
+        );
+    });
+
+    // A name can hold the words of two kinds. It is in one group, the first of the fixed order:
+    // a smoke that is a death effect is switched with the deaths.
+    it("puts an effect in one kind, the first whose word its name holds", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "p_rebelsmokedeath",
+                    "p_explosion_smoke_small_thin5",
+                    "p_explosion_huge01_no_debris",
+                    "p_firesmoke00",
+                    "p_damage_elec04",
+                    "p_ds_chunksmoke00",
+                    "p_heat_glow",
+                ),
+            ),
+            {
+                Death: ["p_rebelsmokedeath"],
+                Explosions: [
+                    "p_explosion_smoke_small_thin5",
+                    "p_explosion_huge01_no_debris",
+                ],
+                Fire: ["p_firesmoke00"],
+                "Electrical damage": ["p_damage_elec04"],
+                Smoke: ["p_ds_chunksmoke00"],
+                Lights: ["p_heat_glow"],
+            },
+        );
+    });
+
+    // Four shipped names hold a kind's word and are not of that kind: lightning is no light, the
+    // Death Star's laser no death, a blaster's fire no fire and a Star Destroyer nothing destroyed.
+    it("does not take a look-alike for a kind", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "p_lightning_core",
+                    "p_planet_deathstar_laser_small",
+                    "p_geno_blasterfire",
+                    "p_stardestroyereng_cin",
+                ),
+            ),
+            {},
+        );
+    });
+
+    // An ability's effect, a map's weather: 377 of the shipped 8,186 are of no kind. A group that
+    // could only repeat a word of a file name is the grouping this replaced.
+    it("leaves an effect of no kind in no group", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "p_stealing02",
+                    "p_krayt_roar",
+                    "p_krayt_ring2",
+                    "Pas_sprint",
+                    "p_snowwind",
+                ),
+            ),
+            {},
+        );
+    });
+
+    // A kind is a meaning, as a family is: one fire on a model is still its fire.
+    it("keeps a kind of one", () => {
+        assert.deepEqual(grouped(named("p_fire_med01")), {
+            Fire: ["p_fire_med01"],
+        });
+    });
+
+    // A family's gate or marker is the stronger statement: what one claims is in no kind.
+    it("leaves what a family claims out of the kinds", () => {
+        const groups = grouped(
             context([
                 particle({
-                    id: "a",
-                    systemRef: "p_krayt_roar",
+                    id: "p_smoke_small01#0",
+                    systemRef: "p_smoke_small01",
+                    gate: "HardpointDestroyed",
+                }),
+                particle({
+                    id: "pi_damage_elec_cap00#1",
+                    systemRef: "pi_damage_elec_cap00",
                     gate: "Always",
                 }),
                 particle({
-                    id: "b",
-                    systemRef: "p_krayt_dust",
+                    id: "p_hp_stardestroyer_damage#2",
+                    systemRef: "p_hp_stardestroyer_damage",
                     gate: "Always",
                 }),
             ]),
         );
 
-        const other = groups.find((group) => group.source === "prefix");
-        assert.deepEqual(other?.ids.sort(), ["a", "b"]);
-        assert.match(other!.label, /krayt/i);
+        assert.deepEqual(groups, {
+            "Hardpoint damage": [
+                "p_smoke_small01",
+                "p_hp_stardestroyer_damage",
+            ],
+            "Ion stun": ["pi_damage_elec_cap00"],
+        });
     });
 
-    it("drops an UNNAMED group of one, which says nothing its row does not", () => {
-        // The floor stays for these. `Pas_sprint` alone is one system and one row; a heading over
-        // it that can only repeat its prefix is the second list the tree was meant to replace.
+    // Eight shipped engine effects carry the bare marker and the word, `p_nebulonengines` on two
+    // models among them, and the `pe` rule misses every one.
+    it("finds the engines by the word too, in a name no family's marker claims", () => {
+        assert.deepEqual(
+            grouped(
+                named(
+                    "pe_tartanengine_lrg",
+                    "pte_tartanengine_lrg",
+                    "p_nebulonengines",
+                    "p_mcrowengine",
+                ),
+            ),
+            {
+                Engines: [
+                    "pe_tartanengine_lrg",
+                    "p_nebulonengines",
+                    "p_mcrowengine",
+                ],
+                "Turbo engines": ["pte_tartanengine_lrg"],
+            },
+        );
+    });
+
+    it("lists the kinds after the families, in their own fixed order", () => {
         assert.deepEqual(
             particleGroups(
-                context([
-                    particle({
-                        id: "a",
-                        systemRef: "p_lonely",
-                        gate: "Always",
-                    }),
-                ]),
-            ),
-            [],
+                named(
+                    "p_blink_white",
+                    "p_smoke_tiny01",
+                    "p_explosion_med01",
+                    "pi_damage_elec_SD00",
+                    "pe_victoryengines",
+                ),
+            ).map((group) => `${group.source} ${group.label}`),
+            [
+                "family Engines",
+                "family Ion stun",
+                "kind Explosions",
+                "kind Smoke",
+                "kind Lights",
+            ],
         );
     });
 

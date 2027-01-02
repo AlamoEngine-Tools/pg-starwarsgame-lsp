@@ -327,6 +327,10 @@
         {
           "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
           "when": "activeWebviewPanelId == aetModBrowser"
+        },
+        {
+          "command": "aet-eaw-edit.lsp.modelTreeSelectAll",
+          "when": "activeWebviewPanelId == aetModelPreview || activeCustomEditorId == aet-eaw-edit.modelPreview"
         }
       ],
       "editor/title": [
@@ -371,6 +375,12 @@
         "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
         "key": "f12",
         "when": "activeWebviewPanelId == aetModBrowser"
+      },
+      {
+        "command": "aet-eaw-edit.lsp.modelTreeSelectAll",
+        "key": "ctrl+a",
+        "mac": "cmd+a",
+        "when": "activeWebviewPanelId == aetModelPreview || activeCustomEditorId == aet-eaw-edit.modelPreview"
       }
     ],
     "commands": [
@@ -450,6 +460,10 @@
       {
         "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
         "title": "%command.lsp.modBrowserGoToDefinition.title%"
+      },
+      {
+        "command": "aet-eaw-edit.lsp.modelTreeSelectAll",
+        "title": "%command.lsp.modelTreeSelectAll.title%"
       },
       {
         "command": "aet-eaw-edit.whatsNew.open",

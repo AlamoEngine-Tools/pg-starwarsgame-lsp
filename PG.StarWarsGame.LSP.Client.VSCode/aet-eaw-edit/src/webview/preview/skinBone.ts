@@ -13,8 +13,36 @@
 
 import * as THREE from "three";
 
+import { type LoadedPart } from "./loadedPart";
 import { type MaterialExtras } from "./materials";
 import { alamoBoneName, alamoNodeName } from "./skeleton";
+
+/**
+ * The bone whose track and whose file flag speak for a mesh: for a skinned mesh the bone of
+ * {@link skinVisibilityBone}, else the nearest of the part's bone nodes above it. Undefined for a
+ * mesh on no bone of the part.
+ */
+export function ownBoneOf(
+    mesh: THREE.Mesh,
+    part: LoadedPart,
+    boneNodes: ReadonlySet<THREE.Object3D>,
+): THREE.Object3D | undefined {
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh === true) {
+        return skinVisibilityBone(mesh, part.root, part.bonesByIndex.get(0));
+    }
+
+    for (let at = mesh.parent; at !== null; at = at.parent) {
+        if (boneNodes.has(at)) {
+            return at;
+        }
+
+        if (at === part.root) {
+            break;
+        }
+    }
+
+    return undefined;
+}
 
 /** What a skinned mesh follows, worked out once: its skeleton is fixed when the model loads. */
 const answered = new WeakMap<THREE.Object3D, THREE.Object3D | undefined>();

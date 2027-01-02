@@ -343,6 +343,21 @@ export interface PreviewAbility {
     /** The clip this plays on activation, when the model ships one. Both sides are optional. */
     deployClip?: string | null;
     undeployClip?: string | null;
+    /**
+     * The clips the ability plays one after another when it is used, in that order: a troop
+     * deployment's. Absent or empty for an ability that plays no such run.
+     */
+    sequenceClips?: string[];
+    /**
+     * The clip the ability plays while it counts down, timed to end with the countdown: a
+     * self-destruct's. Absent or null for an ability with none, or where the model has none.
+     */
+    countdownClip?: string | null;
+    /**
+     * The particle the ability's blast goes off with where the unit is: what a self-destruct's
+     * spawned object ends with when the countdown is over. Absent or null for an ability with none.
+     */
+    blastEffect?: string | null;
     /** The stats it multiplies while active. For many abilities this is all they do. */
     modifiers: PreviewAbilityModifier[];
 }

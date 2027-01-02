@@ -265,3 +265,47 @@ describe("effectNeeds", () => {
         });
     });
 });
+
+describe("the effects a scene's abilities start", () => {
+    // An ability's effect is started by its key, after the unit is on screen: asked for only then,
+    // it is a wait between the press and the effect.
+    it("lists the effect an ability puts on the unit, and none it puts on its target", () => {
+        const names = sceneEffectNames({
+            abilities: [
+                { type: "LURE", particleEffect: "Lure_Ability_Particle" },
+                {
+                    type: "CONCENTRATE_FIRE",
+                    particleEffect: "Home_One_Target_Particles",
+                },
+                { type: "TURBO", particleEffect: null },
+            ],
+        });
+
+        assert.deepEqual(names, ["Lure_Ability_Particle"]);
+    });
+
+    // A self-destruct's blast goes off in the moment the unit dies: fetched only then, the unit would
+    // be gone before its blast is there.
+    it("lists the blast a self-destruct ends with beside the effect it holds", () => {
+        const names = sceneEffectNames({
+            abilities: [
+                {
+                    type: "SELF_DESTRUCT",
+                    particleEffect: "Pulse_Cannon_Tank_Overheat",
+                    expirationSeconds: 2,
+                    blastEffect: " Pulse_Cannon_Tank_Self_Destruct_Explosion ",
+                },
+                {
+                    type: "SELF_DESTRUCT",
+                    expirationSeconds: 2,
+                    blastEffect: null,
+                },
+            ],
+        });
+
+        assert.deepEqual(names, [
+            "Pulse_Cannon_Tank_Overheat",
+            "Pulse_Cannon_Tank_Self_Destruct_Explosion",
+        ]);
+    });
+});

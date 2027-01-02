@@ -1008,6 +1008,27 @@
   "PRV-129": {
     "open": "{repo}\\eaw"
   },
+  "PRV-130": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-131": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-132": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-133": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-134": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-135": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-136": {
+    "open": "C:\\temp\\aet-test-PRV-root"
+  },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
   },

@@ -28,6 +28,7 @@ import {
     putAt,
 } from "./clipLayers";
 import { CloakFade, type Look, PLAIN_LOOK } from "./cloakFade";
+import { countdownClipStart, UnitLight } from "./lightEffect";
 import { alamoNodeName } from "./skeleton";
 import { type ViewportContext } from "./viewportContext";
 
@@ -78,6 +79,24 @@ export class AnimationRig {
      * subject's alone: a death clone is another object and wears none of it.
      */
     readonly cloak = new CloakFade();
+
+    /**
+     * The subject's light effect, stepped by the viewport - see `lightEffect.ts`. The subject's
+     * alone, as its cloak is.
+     */
+    readonly light = new UnitLight();
+
+    /** A clip whose next start is part-way in, and the time it then has left - see {@link endClipAfter}. */
+    private endsAfter: { name: string; seconds: number } | null = null;
+
+    /**
+     * Has the next start of a clip begin so far in that it ends `seconds` later: a self-destruct's
+     * clip, which the game times to end with its countdown. For that one start; any other clip
+     * started first takes the wish away.
+     */
+    endClipAfter(name: string, seconds: number): void {
+        this.endsAfter = { name, seconds };
+    }
 
     constructor(private readonly context: ViewportContext) {}
 
@@ -259,16 +278,19 @@ export class AnimationRig {
         this.deathEnds.clear();
         this.beneath.clear();
         this.cloak.reset();
+        this.light.reset();
+        this.endsAfter = null;
         this.overridingVisibility = false;
     }
 
     /**
      * One subject's whole look - the tint and the alpha every mesh and effect of it is drawn with:
-     * the subject's cloak, or a dying object's fade - see `deathEnding.ts`.
+     * the subject's cloak with its light effect on it, or a dying object's fade - see
+     * `deathEnding.ts`.
      */
     lookOf(subjectId: string): Look {
         if (subjectId === ACTIVE_SUBJECT) {
-            return this.cloak.current();
+            return this.light.apply(this.cloak.current());
         }
 
         const alpha = this.subjects.get(subjectId)?.death?.alpha ?? 1;
@@ -407,6 +429,9 @@ export class AnimationRig {
             return false;
         }
 
+        const ends = this.endsAfter?.name === name ? this.endsAfter : null;
+        this.endsAfter = null;
+
         this.active.action = this.startAction(
             this.active.mixer,
             clip,
@@ -414,6 +439,13 @@ export class AnimationRig {
             this.animationPaused,
         );
         this.activeClip = name;
+
+        if (ends !== null) {
+            this.active.action.time = countdownClipStart(
+                this.active.action.getClip().duration,
+                ends.seconds,
+            );
+        }
 
         if (left !== null) {
             this.active.fading = fadeOf(

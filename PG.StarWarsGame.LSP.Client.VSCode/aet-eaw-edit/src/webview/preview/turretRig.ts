@@ -20,16 +20,24 @@ import {
     hullFrameBasis,
     fireConeOutline,
     fireConeSurface,
+    type Point,
 } from "./fireArc";
 import {
-    reachOf,
+    elevationRadius,
+    KNOB_TRACK_FRACTION,
+    knobRadius,
     trackRadius,
     trackSegments,
     stopTicks,
     knobPoint,
+    turretReach,
 } from "./turretTrack";
 import { sweepAngles } from "./deathClone";
 import { isOverlay, isShadowVolume } from "./modelBounds";
+import { shownByFile } from "./boneVisibility";
+import { type LoadedPart } from "./loadedPart";
+import { type MaterialExtras, resolveMaterial } from "./materials";
+import { ownBoneOf } from "./skinBone";
 import { type ViewportContext } from "./viewportContext";
 import { type CaptureShot } from "./viewportTypes";
 
@@ -102,47 +110,58 @@ const ROTATION_ARC_OUTLINE_MATERIAL = new THREE.LineBasicMaterial({
 });
 
 /**
- * The turret handle's track, and the knob that rides it.
+ * The turret handle's tracks, and the knobs that ride them, each in the colour of the axis it turns
+ * about, as the scene draws its axes: green for the traverse about the up axis, red for the
+ * elevation about the turret's side axis. One cyan for both told a turret's two knobs apart by
+ * nothing but their place.
  *
- * Cool against the arcs' warm orange, because they are answers to different questions sitting in
- * the same space: the arc is where the weapon may SHOOT and the track is where the bone may TURN.
- * Drawn over everything - a manipulator you cannot see behind the hull is one you cannot grab - and
- * with no depth write, so it never occludes the model it is attached to.
+ * Lines and knobs against the arcs' translucent fills, because they are answers to different
+ * questions sitting in the same space: the arc is where the weapon may SHOOT and the track is where
+ * the bone may TURN. Drawn over everything - a manipulator you cannot see behind the hull is one you
+ * cannot grab - and with no depth write, so it never occludes the model it is attached to.
  */
-const TURRET_TRACK_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.5,
-    depthTest: false,
-    depthWrite: false,
-});
+interface TurretAxisLook {
+    track: THREE.LineBasicMaterial;
+    /** The track under the pointer, brightened. Hover highlights the axis; it does not gate it. */
+    trackHover: THREE.LineBasicMaterial;
+    /** The end stops, at full strength: the whole point of a stop is that it reads as a limit. */
+    stops: THREE.LineBasicMaterial;
+    knob: THREE.MeshBasicMaterial;
+}
 
-/** The track under the pointer, brightened. Hover highlights the axis; it does not gate it. */
-const TURRET_TRACK_HOVER_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x9fe8ff,
-    transparent: true,
-    opacity: 1,
-    depthTest: false,
-    depthWrite: false,
-});
+function turretAxisLook(colour: number, bright: number): TurretAxisLook {
+    const overlay = { transparent: true, depthTest: false, depthWrite: false };
 
-/** The end stops, at full strength: the whole point of a stop is that it reads as a limit. */
-const TURRET_STOP_MATERIAL = new THREE.LineBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.95,
-    depthTest: false,
-    depthWrite: false,
-});
+    return {
+        track: new THREE.LineBasicMaterial({
+            color: colour,
+            opacity: 0.5,
+            ...overlay,
+        }),
+        trackHover: new THREE.LineBasicMaterial({
+            color: bright,
+            opacity: 1,
+            ...overlay,
+        }),
+        stops: new THREE.LineBasicMaterial({
+            color: colour,
+            opacity: 0.95,
+            ...overlay,
+        }),
+        knob: new THREE.MeshBasicMaterial({
+            color: colour,
+            opacity: 0.9,
+            ...overlay,
+        }),
+    };
+}
 
-const TURRET_KNOB_MATERIAL = new THREE.MeshBasicMaterial({
-    color: 0x5ec8e0,
-    transparent: true,
-    opacity: 0.9,
-    depthTest: false,
-    depthWrite: false,
-});
+const TURRET_AXIS_LOOKS: Record<TurretAxis, TurretAxisLook> = {
+    yaw: turretAxisLook(0x6ee06a, 0xb4ffae),
+    pitch: turretAxisLook(0xff6a5c, 0xffb3a8),
+};
 
+/** The knob under the pointer or in the hand, whichever axis it is on. */
 const TURRET_KNOB_HOVER_MATERIAL = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     depthTest: false,
@@ -152,9 +171,7 @@ const TURRET_KNOB_HOVER_MATERIAL = new THREE.MeshBasicMaterial({
 /** Enough to read a 45-degree arc as a curve; a full ring gets the same step. */
 const TURRET_TRACK_SEGMENTS = 48;
 
-/** The knob, and the stop ticks, as a fraction of the track radius. */
-const TURRET_KNOB_FRACTION = 0.08;
-
+/** The stop ticks, as a fraction of the track radius. */
 const TURRET_STOP_TICK_FRACTION = 0.18;
 
 /** How far a drag turns the turret. A degree every two pixels is a full sweep across a wide panel. */
@@ -248,6 +265,60 @@ function restKey(partId: string, bone: string): string {
     return `${partId}/${bone.toLowerCase()}`;
 }
 
+/** One piece of what a turret bone carries. */
+interface TurretPiece {
+    mesh: THREE.Mesh;
+    /** In the turret bone's own space. */
+    box: THREE.Box3;
+    /** Whether the model file shows the mesh while the model stands in its base pose. */
+    shown: boolean;
+}
+
+/** A part with its bone nodes as a set, for finding the bone a mesh hangs on. */
+interface PartBones {
+    part: LoadedPart;
+    bones: ReadonlySet<THREE.Object3D>;
+}
+
+/** A shadow volume of the file, or the mesh the shadow pass draws for one. Neither is the model's shape. */
+function isShadowGeometry(mesh: THREE.Mesh): boolean {
+    return isShadowVolume(mesh) || mesh.userData.aetShadowVolume === true;
+}
+
+/**
+ * Whether the model file shows a mesh while the model stands in its base pose: not switched off in the
+ * file, not a collision hull, and on a bone the file shows.
+ *
+ * A muzzle flash fails the last. Its mesh is an ordinary one on a bone the file hides, and a firing
+ * clip shows it for a few frames: measured on the AT-AT, two of them reach 30 units from the turret
+ * bone where the head reaches 21.
+ *
+ * The file's answer and not what is drawn at this moment, so the size of a track does not depend on
+ * the detail level that is selected, nor on whether a clip had started when the handle was built.
+ */
+function shownByItsFile(
+    mesh: THREE.Mesh,
+    parts: ReadonlyMap<THREE.Object3D, PartBones>,
+): boolean {
+    const extras = (mesh.userData.alamo ?? {}) as MaterialExtras;
+
+    if (extras.alamoHidden === true || resolveMaterial(extras).hidden) {
+        return false;
+    }
+
+    // The mesh's part is the nearest part root above it: a hardpoint's model hangs inside the hull's
+    // tree, and its bones are its own.
+    for (let at: THREE.Object3D | null = mesh; at !== null; at = at.parent) {
+        const owner = parts.get(at);
+
+        if (owner !== undefined) {
+            return shownByFile(ownBoneOf(mesh, owner.part, owner.bones));
+        }
+    }
+
+    return true;
+}
+
 /** One axis of one handle: its track, its stops, its knob, and the range it was built for. */
 interface TurretHandleParts {
     /**
@@ -272,6 +343,11 @@ interface TurretHandleParts {
     knob: THREE.Mesh;
     radius: number;
     range: TurretAxisRange;
+    /**
+     * The model's span the knob was last held to, in the model's own units; none before the first.
+     * See `sizeKnob`.
+     */
+    sizedFor: number | null;
 }
 
 /** A flat `[x, y, z, ...]` buffer as a geometry, which is all any of these lines need. */
@@ -422,12 +498,10 @@ export class TurretRig {
     private shownTurrets: ReadonlySet<string> = new Set();
     /**
      * What each handled turret is drawn as, in its traverse bone's own space: every piece, and the mesh
-     * that draws it so a piece on a level not shown is left out. See {@link shapeOf}.
+     * that draws it so a piece on a level not shown is left out, and whether the model file shows it.
+     * See {@link shapeOf}.
      */
-    private readonly turretShapes = new Map<
-        string,
-        { mesh: THREE.Mesh; box: THREE.Box3 }[]
-    >();
+    private readonly turretShapes = new Map<string, TurretPiece[]>();
     /** True while a still capture without annotations is being drawn. See {@link stageForCapture}. */
     private handlesHiddenForCapture = false;
     private turretDrag: {
@@ -970,9 +1044,8 @@ export class TurretRig {
             this.hoveredTurret = null;
         }
 
-        // In the model's own units, as the tracks are: the span is measured in the world.
-        const span =
-            this.context.cameraRig.modelSpan() / this.context.modelScale;
+        const span = this.modelSpan();
+        const parts = this.partBones();
 
         for (const handle of handles) {
             if (this.turretHandleNodes.has(handle.id)) {
@@ -995,11 +1068,26 @@ export class TurretRig {
                 continue;
             }
 
-            // One radius for both tracks, measured round the bone that carries the whole turret.
-            const shape = this.shapeOf(yawBone);
-            const radius = trackRadius(
-                span,
-                reachOf(shape.map((piece) => piece.box)),
+            // Each track round what its own bone carries, by the pieces the model file shows, so a
+            // muzzle flash that is off until a shot is fired does not push it out. The traverse
+            // bone carries the whole turret. A barrel bone carries less and stands elsewhere:
+            // measured on the T4B tank, at the gun tip, 23 units from the turret bone, where a
+            // track of the traverse track's size put the elevation knob 28 units past the muzzle.
+            // And larger than that where its knob would stand on the traverse knob, which is every
+            // turret that turns and elevates on one bone: see `elevationRadius`.
+            const shape = this.shapeOf(yawBone, parts);
+            const radius = trackRadius(span, turretReach(shape));
+            const frame = this.elevationFrame(yawBone, pitchBone);
+            const pitchRadius = elevationRadius(
+                pitchBone === yawBone
+                    ? radius
+                    : trackRadius(
+                          span,
+                          turretReach(this.shapeOf(pitchBone, parts)),
+                      ),
+                radius,
+                frame.pivot,
+                frame.forward,
             );
 
             this.turretHandleNodes.set(handle.id, {
@@ -1011,7 +1099,7 @@ export class TurretRig {
                     handle,
                     "pitch",
                     pitchBone,
-                    radius,
+                    pitchRadius,
                     pitchBone === yawBone,
                 ),
             });
@@ -1020,6 +1108,54 @@ export class TurretRig {
 
         this.applyTurretAims();
         this.showTurretHandles();
+    }
+
+    /**
+     * Where a turret's elevation bone stands and the way it points, in its traverse bone's space and
+     * in the pose the two turn from: what `elevationRadius` measures the two knobs by.
+     *
+     * The barrel's rest pose and not its live one, as its track's anchor has it, so a turret whose
+     * handles are built while it is elevated gets the size it has at rest. A barrel that does not
+     * hang below the turret bone is measured through the world, as the two stand.
+     */
+    private elevationFrame(
+        yawBone: THREE.Object3D,
+        pitchBone: THREE.Object3D,
+    ): { pivot: Point; forward: Point } {
+        const toYaw = new THREE.Matrix4();
+
+        if (pitchBone !== yawBone) {
+            const local = new THREE.Matrix4();
+            let at: THREE.Object3D | null = pitchBone;
+
+            while (at !== null && at !== yawBone) {
+                toYaw.premultiply(
+                    local.compose(
+                        at.position,
+                        at === pitchBone ? this.sweepRestOf(at) : at.quaternion,
+                        at.scale,
+                    ),
+                );
+                at = at.parent;
+            }
+
+            if (at === null) {
+                yawBone.updateWorldMatrix(true, false);
+                pitchBone.updateWorldMatrix(true, false);
+                toYaw
+                    .copy(yawBone.matrixWorld)
+                    .invert()
+                    .multiply(pitchBone.matrixWorld);
+            }
+        }
+
+        // Column-major: the first column is the bone's X axis, the last its place.
+        const at = toYaw.elements;
+
+        return {
+            pivot: [at[12], at[13], at[14]],
+            forward: [at[0], at[1], at[2]],
+        };
     }
 
     /** Where the reader has pointed each turret, for the shell to read back out. */
@@ -1158,12 +1294,13 @@ export class TurretRig {
         followsYaw = false,
     ): TurretHandleParts {
         const range = axis === "yaw" ? handle.yaw : handle.pitch;
+        const look = TURRET_AXIS_LOOKS[axis];
 
         const track = new THREE.LineSegments(
             positionGeometry(
                 trackSegments(range, radius, TURRET_TRACK_SEGMENTS),
             ),
-            TURRET_TRACK_MATERIAL,
+            look.track,
         );
         track.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
@@ -1171,13 +1308,14 @@ export class TurretRig {
             positionGeometry(
                 stopTicks(range, radius, radius * TURRET_STOP_TICK_FRACTION),
             ),
-            TURRET_STOP_MATERIAL,
+            look.stops,
         );
         stops.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
         const knob = new THREE.Mesh(
-            new THREE.SphereGeometry(radius * TURRET_KNOB_FRACTION, 12, 8),
-            TURRET_KNOB_MATERIAL,
+            // At the share of its track. What the model allows it is its scale: see `sizeKnob`.
+            new THREE.SphereGeometry(radius * KNOB_TRACK_FRACTION, 12, 8),
+            look.knob,
         );
         knob.renderOrder = TURRET_HANDLE_RENDER_ORDER;
 
@@ -1199,7 +1337,7 @@ export class TurretRig {
         anchor.add(track);
         (bone.parent ?? bone).add(anchor);
 
-        const parts = {
+        const parts: TurretHandleParts = {
             anchor,
             bone,
             followsYaw,
@@ -1208,10 +1346,37 @@ export class TurretRig {
             knob,
             radius,
             range,
+            sizedFor: null,
         };
+        this.sizeKnob(parts, this.modelSpan());
         this.placeTurretAnchor(parts);
 
         return parts;
+    }
+
+    /** The model's span in the model's own units, as the tracks are: it is measured in the world. */
+    private modelSpan(): number {
+        return this.context.cameraRig.modelSpan() / this.context.modelScale;
+    }
+
+    /**
+     * Holds a knob to the size the model allows it: see `knobRadius`.
+     *
+     * By the knob's scale, and asked again every frame, rather than once when the handle is built. The
+     * span is not settled then: a turret model that lands before its hull is the whole model for that
+     * moment, and the span measured then is its own. A knob held to that one stayed small on a hull
+     * a hundred times its size.
+     */
+    private sizeKnob(parts: TurretHandleParts, span: number): void {
+        if (parts.sizedFor === span) {
+            return;
+        }
+
+        parts.sizedFor = span;
+        parts.knob.scale.setScalar(
+            knobRadius(parts.radius, span) /
+                (parts.radius * KNOB_TRACK_FRACTION),
+        );
     }
 
     /**
@@ -1219,10 +1384,15 @@ export class TurretRig {
      *
      * Every frame rather than only when a knob moves, because three other things move turret bones:
      * the sweep, a clip, and the rest angle the XML declares. A track that only caught up on a drag
-     * would lag behind all three.
+     * would lag behind all three. And the model's span, which a knob is held to, changes when a part
+     * lands.
      */
     placeTurretAnchors(): void {
+        const span = this.modelSpan();
+
         for (const nodes of this.turretHandleNodes.values()) {
+            this.sizeKnob(nodes.yaw, span);
+            this.sizeKnob(nodes.pitch, span);
             this.placeTurretAnchor(nodes.yaw);
             this.placeTurretAnchor(nodes.pitch);
         }
@@ -1675,7 +1845,11 @@ export class TurretRig {
      *
      * In the bone's space because the turret moves with the bone: the box turns when the turret does,
      * with one transform per hover instead of a walk over the vertices. Overlays - the handles, the
-     * arcs - and shadow volumes are left out, the shadow being larger than the turret it belongs to.
+     * arcs - and shadow volumes are left out, with the meshes the shadow pass draws for them: the
+     * shadow is larger than the turret it belongs to.
+     *
+     * Each piece says whether the model file shows it, which is what a track is sized by. See
+     * {@link shownByItsFile}.
      *
      * The matrices are brought up to date over the whole tree the bone is in, not only the model
      * root's: a turret model that arrived before its hull is held out of the scene until the hull
@@ -1683,7 +1857,8 @@ export class TurretRig {
      */
     private shapeOf(
         bone: THREE.Object3D,
-    ): { mesh: THREE.Mesh; box: THREE.Box3 }[] {
+        parts: ReadonlyMap<THREE.Object3D, PartBones>,
+    ): TurretPiece[] {
         let top = bone;
         while (top.parent !== null) {
             top = top.parent;
@@ -1691,8 +1866,9 @@ export class TurretRig {
         top.updateMatrixWorld(true);
 
         const toBone = bone.matrixWorld.clone().invert();
+        const meshToBone = new THREE.Matrix4();
         const carried = new Set<THREE.Object3D>();
-        const pieces: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
+        const pieces: TurretPiece[] = [];
 
         bone.traverse((node) => carried.add(node));
 
@@ -1704,7 +1880,7 @@ export class TurretRig {
             if (
                 node instanceof THREE.Mesh &&
                 !(node instanceof THREE.SkinnedMesh) &&
-                !isShadowVolume(node)
+                !isShadowGeometry(node)
             ) {
                 if (node.geometry.boundingBox === null) {
                     node.geometry.computeBoundingBox();
@@ -1715,10 +1891,17 @@ export class TurretRig {
                 if (local !== null && !local.isEmpty()) {
                     pieces.push({
                         mesh: node,
+                        // Brought over in one step: a box turned twice is the box of a box, and
+                        // larger than the mesh in it.
                         box: local
                             .clone()
-                            .applyMatrix4(node.matrixWorld)
-                            .applyMatrix4(toBone),
+                            .applyMatrix4(
+                                meshToBone.multiplyMatrices(
+                                    toBone,
+                                    node.matrixWorld,
+                                ),
+                            ),
+                        shown: shownByItsFile(node, parts),
                     });
                 }
             }
@@ -1735,7 +1918,10 @@ export class TurretRig {
         // Over the same tree, for the same reason: a turret model waiting for its hull carries its
         // own skinned turret, which is not under the model root yet.
         top.traverse((node) => {
-            if (!(node instanceof THREE.SkinnedMesh) || isShadowVolume(node)) {
+            if (
+                !(node instanceof THREE.SkinnedMesh) ||
+                isShadowGeometry(node)
+            ) {
                 return;
             }
 
@@ -1779,11 +1965,25 @@ export class TurretRig {
             }
 
             if (!box.isEmpty()) {
-                pieces.push({ mesh: node, box });
+                pieces.push({
+                    mesh: node,
+                    box,
+                    shown: shownByItsFile(node, parts),
+                });
             }
         });
 
         return pieces;
+    }
+
+    /** Every part with its bone nodes, by the part's root. Built once for a round of handles. */
+    private partBones(): ReadonlyMap<THREE.Object3D, PartBones> {
+        return new Map(
+            [...this.context.parts.values()].map((part) => [
+                part.root,
+                { part, bones: new Set(part.bonesByIndex.values()) },
+            ]),
+        );
     }
 
     /**
@@ -1811,13 +2011,12 @@ export class TurretRig {
             for (const axis of TURRET_AXES) {
                 const on =
                     active !== null && active.id === id && active.axis === axis;
+                const look = TURRET_AXIS_LOOKS[axis];
 
-                nodes[axis].track.material = on
-                    ? TURRET_TRACK_HOVER_MATERIAL
-                    : TURRET_TRACK_MATERIAL;
+                nodes[axis].track.material = on ? look.trackHover : look.track;
                 nodes[axis].knob.material = on
                     ? TURRET_KNOB_HOVER_MATERIAL
-                    : TURRET_KNOB_MATERIAL;
+                    : look.knob;
             }
         }
     }

@@ -42,6 +42,19 @@ export const EYE_ICONS: Record<EyeState, IconName> = {
 };
 
 /**
+ * The eye a group's state draws, and the state its class names: the open and the closed eye of the
+ * rows below it, and an eye with a dash while only some of its effects play.
+ */
+export const GROUP_EYES: Record<
+    GroupState,
+    { icon: IconName; state: "shown" | "some" | "hidden" }
+> = {
+    all: { icon: "visible", state: "shown" },
+    some: { icon: "visibleSome", state: "some" },
+    none: { icon: "hidden", state: "hidden" },
+};
+
+/**
  * The kinds, once, in the order the filter chips show them.
  *
  * Deliberately NOT a cast literal at each use. Both places that need this list used to write their

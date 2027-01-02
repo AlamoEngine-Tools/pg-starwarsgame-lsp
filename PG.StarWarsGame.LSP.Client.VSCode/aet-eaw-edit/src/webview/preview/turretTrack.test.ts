@@ -6,7 +6,9 @@ import { describe, it } from "node:test";
 
 import { axisRange } from "./turretHandles";
 import {
+    elevationRadius,
     knobPoint,
+    knobRadius,
     reachOf,
     stopTicks,
     trackPlane,
@@ -14,6 +16,7 @@ import {
     trackPoints,
     trackRadius,
     trackSegments,
+    turretReach,
 } from "./turretTrack";
 
 function close(actual: number, expected: number, what: string): void {
@@ -156,10 +159,11 @@ describe("knobPoint", () => {
 describe("trackRadius", () => {
     // Around the turret it turns. Measured on a mod's Star Destroyer: its turrets reach 15 units
     // from their bone on a hull 1,232 units across, and a track sized from the hull stood 74 units
-    // out, five turrets wide.
+    // out, five turrets wide. A tenth outside the reach: at a quarter the AT-AT's knob stood a
+    // quarter of its head's length off the gun tips.
     it("sits just outside what the turret carries, whatever the size of the hull", () => {
-        close(trackRadius(1232, 16), 20, "a turret on a 1,232-unit hull");
-        close(trackRadius(40, 16), 20, "the same turret on a 40-unit hull");
+        close(trackRadius(1232, 16), 17.6, "a turret on a 1,232-unit hull");
+        close(trackRadius(40, 16), 17.6, "the same turret on a 40-unit hull");
     });
 
     // A turret bone with no geometry of its own: the hull is all there is to size it against.
@@ -186,6 +190,97 @@ describe("trackRadius", () => {
     });
 });
 
+describe("knobRadius", () => {
+    // Measured on the T4B tank: a traverse track of 23.53 on a model 60.76 across. Its knob, at 3.1
+    // hundredths of the model, keeps the share of its track.
+    it("is eight hundredths of its track", () => {
+        close(
+            knobRadius(23.53, 60.76),
+            0.08 * 23.53,
+            "the T4B tank's traverse knob",
+        );
+        close(
+            knobRadius(16.99, 1231.88),
+            0.08 * 16.99,
+            "a turret of a capital ship",
+        );
+    });
+
+    // Measured on a turret whose bone is the model's root bone: tracks of 35.89 and 46.65 on a model
+    // 71.48 across, whose knobs came to 4.0 and 5.2 hundredths of it.
+    it("is never more than 3.2 hundredths of the model's span", () => {
+        close(
+            knobRadius(35.89, 71.48),
+            0.032 * 71.48,
+            "a traverse track round the whole model",
+        );
+        close(knobRadius(46.65, 71.48), 0.032 * 71.48, "its elevation track");
+    });
+
+    it("keeps its share of a model drawn at another size", () => {
+        close(
+            knobRadius(358.9, 714.8),
+            10 * knobRadius(35.89, 71.48),
+            "ten times the model",
+        );
+    });
+});
+
+describe("elevationRadius", () => {
+    // Both knobs stand on their bone's forward axis at rest. Measured on the shipped models: the
+    // AT-AT turns and elevates on one bone, and with both tracks at one size its knobs stood on one
+    // point, where the traverse knob took every grab. Where both are easy to take they stand 0.32
+    // (AT-ST) and 0.36 (Rebel anti-aircraft turret) of the traverse radius apart.
+    it("runs outside the traverse track on a turret that turns and elevates about one point", () => {
+        close(
+            elevationRadius(20, 20, [0, 0, 0], [1, 0, 0]),
+            26,
+            "one bone, one size",
+        );
+    });
+
+    // Measured on the Gargantuan's main turrets: a barrel bone a little in front of the turret bone,
+    // whose own track put its knob 2 units from the traverse knob, on tracks of 26 and 36.
+    it("keeps its knob three tenths of the traverse radius from the traverse knob", () => {
+        const radius = elevationRadius(26, 36, [12, 0, 0], [1, 0, 0]);
+
+        close(12 + radius - 36, 0.3 * 36, "how far apart the knobs stand");
+    });
+
+    it("grows outwards, never back into the turret", () => {
+        close(
+            elevationRadius(18, 20, [0, 0, 0], [1, 0, 0]),
+            26,
+            "a track that stood just inside the traverse track",
+        );
+    });
+
+    // The T4B tank's barrel bone stands at one of its gun tips, beside the turret's axis: as its own
+    // bone sizes it, its knob is 0.44 of the traverse radius from the traverse knob.
+    it("stays as its own bone sizes it where its knob stands clear", () => {
+        assert.equal(elevationRadius(12, 28, [23, 9, 0], [1, 0, 0]), 12);
+        assert.equal(elevationRadius(4, 20, [0, 0, 0], [1, 0, 0]), 4);
+    });
+
+    it("measures along the way the elevation bone points", () => {
+        // A bone that points up from below the traverse knob: its knob climbs past it.
+        close(
+            elevationRadius(19, 20, [20, 0, -19], [0, 0, 1]),
+            25,
+            "up through the traverse knob",
+        );
+    });
+
+    it("counts in the traverse bone's units where the elevation bone is drawn at another size", () => {
+        // A bone drawn twice as large: its track of 10 stands 20 out.
+        close(
+            elevationRadius(10, 20, [0, 0, 0], [2, 0, 0]),
+            13,
+            "a bone twice the size",
+        );
+    });
+});
+
 describe("reachOf", () => {
     const cube = { min: { x: -2, y: -2, z: -2 }, max: { x: 2, y: 2, z: 2 } };
 
@@ -203,5 +298,46 @@ describe("reachOf", () => {
 
     it("is nothing for a turret that carries nothing", () => {
         assert.equal(reachOf([]), 0);
+    });
+});
+
+describe("turretReach", () => {
+    const head = {
+        min: { x: -1.8, y: -8.3, z: -6.4 },
+        max: { x: 18.4, y: 8.3, z: 5 },
+    };
+    const flash = {
+        min: { x: 16.5, y: -1.1, z: -8.5 },
+        max: { x: 28.4, y: 6.9, z: -0.6 },
+    };
+
+    // Measured on the AT-AT: the head its turret bone carries reaches 21 units, and its muzzle
+    // flashes, on bones the model file hides, reach 30. Sized by the flashes, the track stood at
+    // twice the gun tips.
+    it("is how far the pieces the model file shows reach, whatever else the bone carries", () => {
+        close(
+            turretReach([
+                { box: head, shown: true },
+                { box: flash, shown: false },
+            ]),
+            reachOf([head]),
+            "a head with a hidden muzzle flash in front of it",
+        );
+    });
+
+    // A turret the file keeps switched off until something shows it still has a size of its own.
+    it("counts every piece of a turret whose file shows none of them", () => {
+        close(
+            turretReach([
+                { box: head, shown: false },
+                { box: flash, shown: false },
+            ]),
+            reachOf([head, flash]),
+            "a turret that ships hidden",
+        );
+    });
+
+    it("is nothing for a turret that carries nothing", () => {
+        assert.equal(turretReach([]), 0);
     });
 });

@@ -268,6 +268,21 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         }
     }
 
+    /**
+     * Passes the Select All command to the preview in front, which knows where its keys are.
+     *
+     * The command is bound on the preview's tab alone, so one of the previews is in front: a panel
+     * this class opened or the editor of a model file. `live` holds both, `panels` only the first.
+     */
+    static selectAll(): void {
+        for (const panel of ModelPreviewPanel.live) {
+            if (panel.panel.active) {
+                panel.post({ type: "selectAll" });
+                return;
+            }
+        }
+    }
+
     protected async onMessage(message: ModelPreviewToHost): Promise<void> {
         switch (message.type) {
             case "ready":

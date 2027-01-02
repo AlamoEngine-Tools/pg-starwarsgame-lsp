@@ -527,6 +527,15 @@ export function useCombatLens({
         ],
     );
 
+    /**
+     * Takes the hull to nothing at once: what the end of a self-destruct's countdown does to the
+     * unit. The death that follows is the death watch's, as for any hull at zero; a unit with no
+     * health of its own is left as it is.
+     */
+    const finishOff = useCallback((): void => {
+        setPools((current) => ({ ...(current ?? fullPools(scene)), hull: 0 }));
+    }, [scene, setPools]);
+
     const rows = useWeaponRows({
         scene,
         animation,
@@ -575,5 +584,6 @@ export function useCombatLens({
         liveDefence,
         fire,
         repairTarget,
+        finishOff,
     };
 }

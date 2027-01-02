@@ -89,6 +89,51 @@ describe("drawnBounds", () => {
     });
 
     /**
+     * A skinned mesh is drawn where its bones put it, and its file holds it in the pose it was bound
+     * in. Measured on the AT-AT, whose hull is skinned and whose root bone stands it upright: read
+     * from the file the box lay on its back, 103 units along the ground and 119 into it, and the
+     * camera aimed 18 units under the ground in front of the walker.
+     */
+    it("measures a skinned mesh where its bones stand it", () => {
+        const root = new THREE.Object3D();
+        const bone = new THREE.Bone();
+        const geometry = new THREE.BoxGeometry(2, 2, 10);
+        // Ten units long from the bone, along the file's Z.
+        geometry.translate(0, 0, 5);
+        const count = geometry.getAttribute("position").count;
+        geometry.setAttribute(
+            "skinIndex",
+            new THREE.Uint16BufferAttribute(new Array(count * 4).fill(0), 4),
+        );
+        geometry.setAttribute(
+            "skinWeight",
+            new THREE.Float32BufferAttribute(
+                Array.from({ length: count * 4 }, (_, i) =>
+                    i % 4 === 0 ? 1 : 0,
+                ),
+                4,
+            ),
+        );
+        const mesh = new THREE.SkinnedMesh(geometry);
+        root.add(bone, mesh);
+        root.updateMatrixWorld(true);
+        mesh.bind(new THREE.Skeleton([bone]));
+
+        // The bone stands the mesh up: the file's Z is the world's Y.
+        bone.rotation.x = -Math.PI / 2;
+        root.updateMatrixWorld(true);
+
+        const box = drawnBounds(root, () => true);
+
+        assert.ok(Math.abs(box.min.y) < 1e-6, `it starts at ${box.min.y}`);
+        assert.ok(Math.abs(box.max.y - 10) < 1e-6, `it ends at ${box.max.y}`);
+        assert.ok(
+            Math.abs(box.max.z - box.min.z - 2) < 1e-6,
+            `it is ${box.max.z - box.min.z} deep`,
+        );
+    });
+
+    /**
      * A geometry with a NaN vertex would otherwise poison the whole box, and the sphere taken from
      * it comes out NaN - which the caller reads as "no size at all" and frames a one-unit ball.
      */

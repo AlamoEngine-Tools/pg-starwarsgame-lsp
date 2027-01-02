@@ -179,4 +179,25 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
 
         return projectiles;
     }
+
+    /// <summary>
+    ///     The particle a projectile goes off with where it is created: its
+    ///     <c>Projectile_Lifetime_Detonation_Particle</c>, for a type with no flight distance. Null for
+    ///     a type that is not found, that flies, or that names no such particle.
+    /// </summary>
+    /// <remarks>
+    ///     Measured in the game: a projectile whose flight distance is nothing ends in its first step,
+    ///     and the end of a flight creates this particle where the projectile is. That an unwritten
+    ///     distance is nothing is inferred. What a projectile with a flight distance does when no
+    ///     weapon fires it is not measured, so it names no blast here.
+    /// </remarks>
+    public static string? BlastParticle(EffectiveObject type)
+    {
+        if (!type.Found || type.FloatOf("Projectile_Max_Flight_Distance") is > 0)
+            return null;
+
+        return type.ValueOf("Projectile_Lifetime_Detonation_Particle")?.Trim() is { Length: > 0 } particle
+            ? particle
+            : null;
+    }
 }

@@ -81,13 +81,15 @@ const anchorsUnder = (node: THREE.Object3D): THREE.Object3D[] =>
 /**
  * Turrets in front of a real camera, for hover: each a bone under a mount with a 4-unit box mesh, at the
  * position given. The camera stands 30 units out on +Z looking at the origin; the canvas is 100 px square.
- * The whole model is drawn at `modelScale`.
+ * The whole model is drawn at `modelScale`, and `span` is what the camera rig measures it at, in the world.
  */
 function hoverRig(
     turrets: { name: string; at: [number, number, number] }[],
     modelScale = 1,
+    span: () => number = () => 10,
 ): {
     rig: TurretRig;
+    part: LoadedPart;
     mounts: Map<string, THREE.Object3D>;
     handles: TurretHandle[];
     camera: THREE.PerspectiveCamera;
@@ -128,23 +130,19 @@ function hoverRig(
         setPointerCapture: () => undefined,
         style: { cursor: "" },
     };
+    const part: LoadedPart = {
+        id: "p",
+        root,
+        bones,
+        bonesByIndex: new Map(),
+        subjectId: "subject",
+    };
     const context = standInContext({
         camera,
         canvas,
         modelRoot: root,
-        parts: new Map([
-            [
-                "p",
-                {
-                    id: "p",
-                    root,
-                    bones,
-                    bonesByIndex: new Map(),
-                    subjectId: "subject",
-                },
-            ],
-        ]),
-        cameraRig: { modelSpan: () => 10 },
+        parts: new Map([["p", part]]),
+        cameraRig: { modelSpan: span },
         levels: { drawn: () => true },
         animation: { active: { restPose: new Map() } },
         modelScale,
@@ -155,7 +153,7 @@ function hoverRig(
         id: `weapon:${turret.name}`,
         turretBone: turret.name,
     }));
-    return { rig, mounts, handles, camera, canvas };
+    return { rig, part, mounts, handles, camera, canvas };
 }
 
 /** A pointer at canvas pixel (x, y). */
@@ -183,6 +181,66 @@ function knobPixel(
     const at = knob!.getWorldPosition(new THREE.Vector3()).project(camera);
     return { x: (at.x * 0.5 + 0.5) * 100, y: (-at.y * 0.5 + 0.5) * 100 };
 }
+
+/** How far a handle's yaw knob stands from its turret, in the world. */
+function knobOut(mount: THREE.Object3D): number {
+    mount.updateMatrixWorld(true);
+    let knob: THREE.Object3D | undefined;
+    anchorsUnder(mount)[0].traverse((node) => {
+        if (node instanceof THREE.Mesh && knob === undefined) {
+            knob = node;
+        }
+    });
+
+    return knob!
+        .getWorldPosition(new THREE.Vector3())
+        .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
+}
+
+/** The radius a handle's yaw knob is drawn with, in the world. */
+function knobSize(mount: THREE.Object3D): number {
+    mount.updateMatrixWorld(true);
+    const knob = knobOf(anchorsUnder(mount)[0]) as THREE.Mesh;
+    knob.geometry.computeBoundingSphere();
+
+    return (
+        knob.geometry.boundingSphere!.radius *
+        knob.getWorldScale(new THREE.Vector3()).x
+    );
+}
+
+/** The knob of the handle that hangs on an anchor. */
+function knobOf(anchor: THREE.Object3D): THREE.Object3D {
+    let knob: THREE.Object3D | undefined;
+    anchor.traverse((node) => {
+        if (node instanceof THREE.Mesh && knob === undefined) {
+            knob = node;
+        }
+    });
+
+    return knob!;
+}
+
+/** The colours the handle on an anchor is drawn in: its track's and its knob's. */
+function lookOf(anchor: THREE.Object3D): {
+    track: THREE.Color;
+    knob: THREE.Color;
+} {
+    const track = anchor.children[0] as THREE.LineSegments;
+    const knob = knobOf(anchor) as THREE.Mesh;
+
+    return {
+        track: (track.material as THREE.LineBasicMaterial).color,
+        knob: (knob.material as THREE.MeshBasicMaterial).color,
+    };
+}
+
+const led = (colour: THREE.Color): "red" | "green" | "blue" =>
+    colour.r > colour.g && colour.r > colour.b
+        ? "red"
+        : colour.g > colour.b
+          ? "green"
+          : "blue";
 
 describe("TurretRig", () => {
     it("aims a turret at rest until it is turned by hand", () => {
@@ -688,25 +746,325 @@ describe("TurretRig", () => {
                 modelScale,
             );
             rig.setTurretHandles(handles, new Set([handles[0].id]));
-            const mount = mounts.get("Turret")!;
-            mount.updateMatrixWorld(true);
-            let knob: THREE.Object3D | undefined;
-            anchorsUnder(mount)[0].traverse((node) => {
-                if (node instanceof THREE.Mesh && knob === undefined) {
-                    knob = node;
-                }
-            });
-
-            const out = knob!
-                .getWorldPosition(new THREE.Vector3())
-                .distanceTo(mount.getWorldPosition(new THREE.Vector3()));
+            const out = knobOut(mounts.get("Turret")!);
 
             assert.ok(
-                Math.abs(out - 1.25 * Math.sqrt(12) * modelScale) < 1e-6,
+                Math.abs(out - 1.1 * Math.sqrt(12) * modelScale) < 1e-6,
                 `the knob is ${out} from its turret`,
             );
         });
     }
+
+    // The 4-unit box reaches the square root of 12 from its bone, so its track is 3.81 and eight
+    // hundredths of it 0.305.
+    it("leaves a knob at eight hundredths of its track on a model large enough for it", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => 100,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.08 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // Measured on the SPMAT walker, whose turret bone carries most of it: knobs of 5.9 and 7.6
+    // hundredths of the walker's span. Here the turret is most of a model 5 units across.
+    it("holds a knob to 3.2 hundredths of the model's span, however large its track", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => 5,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.032 * 5) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // The span is measured in the world and the track in the model's own units: a model drawn twice
+    // as large has twice the span, and its knob twice the radius.
+    it("holds a knob to the span of a model drawn at another scale", () => {
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            2,
+            () => 10,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const size = knobSize(mounts.get("Turret")!);
+
+        assert.ok(
+            Math.abs(size - 0.032 * 10) < 1e-6,
+            `the knob's radius is ${size}`,
+        );
+    });
+
+    // A turret's model can land before its hull and is the whole model for that moment, so the span
+    // measured while its handle is built is its own. The hull's span is the one that counts.
+    it("sizes a knob again once the model's span is measured anew", () => {
+        let span = 5;
+        const { rig, mounts, handles } = hoverRig(
+            [{ name: "Turret", at: [0, 0, 0] }],
+            1,
+            () => span,
+        );
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        assert.ok(
+            Math.abs(knobSize(mount) - 0.032 * 5) < 1e-6,
+            `held to the turret's own span: ${knobSize(mount)}`,
+        );
+
+        span = 100;
+        rig.placeTurretAnchors();
+
+        assert.ok(
+            Math.abs(knobSize(mount) - 0.08 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob's radius is ${knobSize(mount)}`,
+        );
+    });
+
+    // Measured on the AT-AT: the head its turret bone carries reaches 21 units, and the muzzle
+    // flashes, ordinary meshes on bones the model file hides, reach 30. Sized by the flashes, the
+    // track stood at twice the gun tips.
+    it("sizes a turret's handles by the pieces the model file shows", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const bone = mount.children[0];
+        const muzzle = new THREE.Object3D();
+        muzzle.userData.alamoBoneHidden = true;
+        muzzle.position.set(20, 0, 0);
+        muzzle.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        bone.add(muzzle);
+        part.bonesByIndex.set(1, bone).set(2, muzzle);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
+
+    // The model's span is 10 here, so a turret taken for one that carries nothing would get the
+    // floor of 6.
+    it("sizes a turret whose file shows none of its pieces by all of them", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        mount.children[0].children[0].userData.alamo = { alamoHidden: true };
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
+
+    // Measured on the T4B tank: its barrel bone stands at a gun tip, 23 units from the turret bone
+    // and beside its axis, and carries 11 units of its own. With the traverse track's size of 28
+    // the elevation knob floated 28 units past the muzzle.
+    it("sizes the elevation track by what the barrel bone carries, where the model has one", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const turret = mounts.get("Turret")!.children[0];
+        const barrel = new THREE.Object3D();
+        barrel.name = "Barrel";
+        barrel.position.set(10, 6, 0);
+        barrel.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        turret.add(barrel);
+        part.bones.set("barrel", barrel);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(
+            [{ ...handles[0], barrelBone: "Barrel" }],
+            new Set([handles[0].id]),
+        );
+        turret.updateMatrixWorld(true);
+        let knob: THREE.Object3D | undefined;
+        anchorsUnder(turret)[0].traverse((node) => {
+            if (node instanceof THREE.Mesh && knob === undefined) {
+                knob = node;
+            }
+        });
+        const out = knob!
+            .getWorldPosition(new THREE.Vector3())
+            .distanceTo(barrel.getWorldPosition(new THREE.Vector3()));
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the elevation knob is ${out} from the barrel bone`,
+        );
+    });
+
+    // Measured on the AT-AT, which turns and elevates on one bone: both tracks had one size and both
+    // knobs stood on one point.
+    it("keeps the elevation knob of a one-bone turret off its traverse knob", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        mount.updateMatrixWorld(true);
+        const [yaw, pitch] = anchorsUnder(mount).map((anchor) =>
+            knobOf(anchor).getWorldPosition(new THREE.Vector3()),
+        );
+
+        assert.ok(
+            Math.abs(yaw.distanceTo(pitch) - 0.3 * 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knobs are ${yaw.distanceTo(pitch)} apart`,
+        );
+    });
+
+    // And there the traverse knob took every grab, so the turret could not be elevated by hand.
+    it("takes the elevation knob of a one-bone turret where it is drawn", () => {
+        const { rig, mounts, handles, camera } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        mount.updateMatrixWorld(true);
+        const at = knobOf(anchorsUnder(mount)[1])
+            .getWorldPosition(new THREE.Vector3())
+            .project(camera);
+        const x = (at.x * 0.5 + 0.5) * 100;
+        const y = (-at.y * 0.5 + 0.5) * 100;
+
+        assert.equal(rig.grabKnob(pointerAt(x, y)), true);
+        rig.onPointerMove(pointerAt(x, y + 20));
+        const aim = rig.turretAim(handles[0].id);
+
+        // A drag down the screen elevates and does not traverse.
+        assert.notEqual(aim.pitch, 0);
+        assert.equal(aim.yaw, 0);
+    });
+
+    // Both tracks were one cyan, so nothing but its place told a turret's two knobs apart. A track
+    // takes the colour of the axis it turns about, as the scene draws its axes: the up axis green,
+    // the side axis red.
+    it("draws the traverse track green and the elevation track red, each knob as its track", () => {
+        const { rig, mounts, handles } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const [yaw, pitch] = anchorsUnder(mounts.get("Turret")!).map(lookOf);
+
+        assert.deepEqual([led(yaw.track), led(yaw.knob)], ["green", "green"]);
+        assert.deepEqual([led(pitch.track), led(pitch.knob)], ["red", "red"]);
+    });
+
+    it("brightens the track under the pointer in its own colour, and leaves the other as it was", () => {
+        const { rig, mounts, handles, camera } = hoverRig([
+            { name: "Turret", at: [0, 0, 0] },
+        ]);
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const mount = mounts.get("Turret")!;
+        const sum = (colour: THREE.Color): number =>
+            colour.r + colour.g + colour.b;
+        const before = anchorsUnder(mount).map(
+            (anchor) => lookOf(anchor).track,
+        );
+        const knob = knobPixel(mount, camera);
+
+        rig.onPointerMove(pointerAt(knob.x, knob.y));
+        const [yaw, pitch] = anchorsUnder(mount).map(
+            (anchor) => lookOf(anchor).track,
+        );
+
+        assert.equal(led(yaw), "green");
+        assert.ok(sum(yaw) > sum(before[0]), "the traverse track is brighter");
+        assert.equal(pitch, before[1]);
+    });
+
+    // Measured on the Gargantuan: a barrel bone a little in front of the turret bone, and the two
+    // knobs 0.07 of the traverse radius apart, cutting into each other.
+    it("moves the elevation track out where a barrel bone's own size puts the knobs together", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const turret = mount.children[0];
+        const barrel = new THREE.Object3D();
+        barrel.name = "Barrel";
+        barrel.position.set(1, 0, 0);
+        barrel.add(
+            new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial(),
+            ),
+        );
+        turret.add(barrel);
+        part.bones.set("barrel", barrel);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(
+            [{ ...handles[0], barrelBone: "Barrel" }],
+            new Set([handles[0].id]),
+        );
+        mount.updateMatrixWorld(true);
+        const yaw = knobOf(anchorsUnder(mount)[0]).getWorldPosition(
+            new THREE.Vector3(),
+        );
+        const pitch = knobOf(anchorsUnder(turret)[0]).getWorldPosition(
+            new THREE.Vector3(),
+        );
+
+        // The turret bone carries both boxes: the barrel's far corner is the square root of 17 out.
+        assert.ok(
+            Math.abs(yaw.distanceTo(pitch) - 0.3 * 1.1 * Math.sqrt(17)) < 1e-6,
+            `the knobs are ${yaw.distanceTo(pitch)} apart`,
+        );
+    });
+
+    // The shadow pass hangs its own mesh beside each shadow volume, with none of the file's marks
+    // on it: an extruded silhouette, larger than the turret it belongs to.
+    it("leaves the shadow pass's meshes out of a turret's size", () => {
+        const { rig, part, mounts, handles } = hoverRig([
+            { name: "Turret", at: [5, 0, 0] },
+        ]);
+        const mount = mounts.get("Turret")!;
+        const helper = new THREE.Mesh(
+            new THREE.BoxGeometry(4, 4, 4),
+            new THREE.MeshBasicMaterial(),
+        );
+        helper.userData.aetShadowVolume = true;
+        helper.position.set(30, 0, 0);
+        mount.children[0].add(helper);
+        part.root.updateMatrixWorld(true);
+
+        rig.setTurretHandles(handles, new Set([handles[0].id]));
+        const out = knobOut(mount);
+
+        assert.ok(
+            Math.abs(out - 1.1 * Math.sqrt(12)) < 1e-6,
+            `the knob is ${out} from its turret`,
+        );
+    });
 
     it("shows a grab cursor over a knob, grabbing while it is dragged, and none elsewhere", () => {
         const { rig, mounts, handles, camera, canvas } = hoverRig([

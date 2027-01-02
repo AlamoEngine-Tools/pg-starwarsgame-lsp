@@ -80,7 +80,26 @@ public sealed record PreviewAbility(
     string? Name = null,
     string? Description = null,
     string? IconDataUri = null,
-    float? ChargeUpSeconds = null);
+    float? ChargeUpSeconds = null)
+{
+    /// <summary>
+    ///     The clips the ability plays one after another when it is used, in that order: a troop
+    ///     deployment's. Empty for an ability that plays no such run of clips.
+    /// </summary>
+    public IReadOnlyList<string> SequenceClips { get; init; } = [];
+
+    /// <summary>
+    ///     The clip the ability plays while it counts down, timed to end with the countdown: a
+    ///     self-destruct's. Null for an ability with none and where the model has none.
+    /// </summary>
+    public string? CountdownClip { get; init; }
+
+    /// <summary>
+    ///     The particle the ability's blast goes off with where the unit is: what a self-destruct's
+    ///     spawned object ends with when the countdown is over. Null for an ability with none.
+    /// </summary>
+    public string? BlastEffect { get; init; }
+}
 
 /// <summary>A faction's colours, for the colourisation controls.</summary>
 /// <param name="Color">Team tint, applied to <c>Colorization</c> and <c>FC_</c>-prefixed meshes.</param>

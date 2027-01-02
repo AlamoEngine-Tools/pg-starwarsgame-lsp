@@ -25,7 +25,7 @@ import {
     stageFlyoutCss,
     stageRowCss,
 } from "../shared/dockChrome";
-import { hoverGround, selectedGround } from "../shared/grounds";
+import { hoverGround, onWash, selectedGround } from "../shared/grounds";
 
 export const Shell = styled.div`
     ${dockChromeCss}
@@ -1246,15 +1246,18 @@ export const Shell = styled.div`
         max-height: 48vh;
     }
 
-    .bone-row {
+    .bone-row,
+    .effect-row {
         cursor: pointer;
     }
 
-    .bone-row.selected {
+    .bone-row.selected,
+    .effect-row.selected {
         ${selectedGround}
     }
 
-    .bone-row.hidden-bone .tree-name {
+    .bone-row.hidden-bone .tree-name,
+    .effect-row.hidden-bone .tree-name {
         color: var(--colour-muted);
         font-style: italic;
     }
@@ -1286,7 +1289,8 @@ export const Shell = styled.div`
        tree of dimmed eyes would be a tree that will not say what it is showing; the details button
        beside it only ever offers an action. */
 
-    .bone-row .row-eye {
+    .bone-row .row-eye,
+    .effect-tree .row-eye {
         margin-left: auto;
         flex-shrink: 0;
         min-width: 18px;
@@ -1298,11 +1302,13 @@ export const Shell = styled.div`
        nine times in ten, so it keeps full weight - a hidden row you cannot find the eye on is the
        tick that "did nothing" all over again. */
 
-    .bone-row .row-eye.eye-shown {
+    .bone-row .row-eye.eye-shown,
+    .effect-tree .row-eye.eye-shown {
         color: var(--colour-muted);
     }
 
-    .bone-row:hover .row-eye.eye-shown {
+    .bone-row:hover .row-eye.eye-shown,
+    .effect-tree .tree-row:hover .row-eye.eye-shown {
         color: var(--colour-ink);
     }
 
@@ -1314,7 +1320,15 @@ export const Shell = styled.div`
         opacity: 0.4;
     }
 
-    .bone-row .row-eye.eye-inherited:disabled {
+    /* The same eye on an effect's row of the Effect groups tree. It is inherited exactly when it
+       cannot be pressed, so the rule names the disabled control it dims. */
+
+    .effect-tree .row-eye.eye-inherited:disabled {
+        opacity: 0.4;
+    }
+
+    .bone-row .row-eye.eye-inherited:disabled,
+    .effect-tree .row-eye.eye-inherited:disabled {
         cursor: default;
     }
 
@@ -1323,7 +1337,8 @@ export const Shell = styled.div`
        finds, which is what the reader reported about this one. Quiet is the muted colour, which
        holds its contrast in every theme; an opacity did not (#488). */
 
-    .bone-row .row-details:not(.active) {
+    .bone-row .row-details:not(.active),
+    .effect-row .row-details:not(.active) {
         flex-shrink: 0;
         color: var(--colour-muted);
         /* An explicit box rather than one the glyph gives it. A button sized by its icon has no
@@ -1335,8 +1350,137 @@ export const Shell = styled.div`
     }
 
     .bone-row:hover .row-details:not(.active),
-    .bone-row .row-details:focus-visible:not(.active) {
+    .bone-row .row-details:focus-visible:not(.active),
+    .effect-row:hover .row-details:not(.active),
+    .effect-row .row-details:focus-visible:not(.active) {
         color: var(--colour-ink);
+    }
+
+    /* The Effect groups tree: a row per group, and below an unfolded group a row per effect. An
+       effect's row is its row of the model tree a second time, so it wears that row's selection,
+       its eye and its details button, by the rules above.
+
+       The list scrolls inside itself, as the model tree does: a group of two hundred effects must
+       not push the sections below it out of the panel. */
+
+    .effect-tree {
+        list-style: none;
+        margin: 0;
+        padding: var(--space-2) 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        max-height: 40vh;
+    }
+
+    /* A group's row stays at the top of the list while its effects scroll under it. Without that a
+       long group carries its own eye out of sight, and the one switch for all of it is the thing
+       the reader has to scroll back for. Its ground is the dock's own, opaque, so the rows that
+       scroll under it do not show through. */
+
+    .effect-group {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        cursor: pointer;
+        background: var(--colour-sidebar);
+    }
+
+    /* Under the pointer the wash goes ON that ground rather than in its place: the wash alone is
+       see-through, and a stuck row would show the rows passing under it. */
+
+    .effect-tree .tree-row.effect-group:hover {
+        background:
+            linear-gradient(var(--colour-hover), var(--colour-hover)),
+            var(--colour-sidebar);
+        ${onWash}
+    }
+
+    .effect-group .tree-name {
+        font-weight: 600;
+    }
+
+    /* A group's picture, in the colour of the effects it holds. */
+
+    .effect-group .row-kind {
+        color: var(--colour-data-orange);
+    }
+
+    /* The count takes the row's ONE auto margin, and the eye stands against it: two auto margins
+       split the free space, which leaves the count adrift in the middle of the row. */
+
+    .effect-group .section-count {
+        margin-left: auto;
+        flex-shrink: 0;
+        color: var(--colour-muted);
+    }
+
+    /* While only some of a group's effects play, its count and its eye stand out: the count says
+       how many, and the eye is the one that switches the rest on. */
+
+    .effect-group .section-count.some,
+    .effect-tree .effect-group .row-eye.eye-some {
+        color: var(--colour-data-blue);
+    }
+
+    /* And it stands in the column of its effects' eyes: an effect's row ends with its details
+       button, a group's row has none, so the group's eye keeps that button's width clear. */
+
+    .effect-tree .effect-group .row-eye {
+        margin-left: var(--space-4);
+        margin-right: calc(var(--icon-size-18) + var(--space-4));
+    }
+
+    /* An effect's row has two lines: its name, and under it the bone its row stands under in the
+       model tree. Six effects of one group carry one name, and the bone is what tells them apart.
+       On one line the dock's default width cut the name and left the bone no room at all.
+
+       A grid. The name shares its line with the eye and the details button; the bone's line runs
+       on under them to the row's edge, because a bone's name is often the longer of the two:
+       measured on the AT-AT, where a bone line that stopped at the buttons cut the damage level
+       its rows differ by. The twisty and the picture stand in the middle of both lines. The row's
+       tooltip still has both in full. */
+
+    .effect-tree .tree-row.effect-row {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        row-gap: 0;
+    }
+
+    .effect-row > .twisty {
+        grid-column: 1;
+        grid-row: 1 / 3;
+    }
+
+    .effect-row > .row-kind {
+        grid-column: 2;
+        grid-row: 1 / 3;
+    }
+
+    .effect-row > .tree-name {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .effect-row > .tree-detail {
+        grid-column: 3 / 6;
+        grid-row: 2;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: var(--font-size-smaller);
+        color: var(--colour-muted);
+    }
+
+    .effect-row > .row-eye {
+        grid-column: 4;
+        grid-row: 1;
+    }
+
+    .effect-row > .row-details {
+        grid-column: 5;
+        grid-row: 1;
     }
 
     /* The flyout a card's or an ability's info pill opens beside the dock. Shared with the story

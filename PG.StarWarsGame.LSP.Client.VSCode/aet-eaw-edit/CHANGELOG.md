@@ -204,6 +204,20 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Values copied from a row's menu** - the context menu of a row in a list of the Mod Browser copies the cell
   it was opened on and the row. The geometry tables of the model inspector copy a cell, a row, or the whole
   table, each number as the file has it, and a row of the model tree its name or the names of the selection
+- **Select All in the model tree** - the command `EaWEdit: Select All in Model Tree` selects every row the
+  tree lists, in a preview and in the editor of a model file. Its default key is the editor's key for Select
+  All, and Keyboard Shortcuts changes it. A field that is being typed into keeps the command for its own text
+- **Effect groups as a tree** - the Effect groups section of the model preview lists a group as a row that
+  folds open to its effects. The group's eye switches all of them and its count reads how many play. An
+  effect's row has two lines, its name and the bone it is on, and the eye, the selection and the details of
+  its row in the model tree
+- **Search in the effect groups** - the Effect groups section has the search of the other lists. A pattern
+  lists the groups it finds an effect of, unfolded to those effects: by the effect's name, by its bone, or
+  by the group's label for all of that group
+- **Effect groups by kind** - an effect that belongs to no family is grouped by what it is: death, explosions,
+  fire, electrical damage, smoke, steam, dust, debris, damage or lights. Such effects were grouped by a word
+  of their file name, which gave groups such as `P atat` and split one kind over several. An effect of no
+  kind is in no group
 - **Rename a campaign set** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list renames
   the set in every campaign of the project that names it, as one undo step. A dependency's campaigns keep
   their name ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),
@@ -275,7 +289,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and Engines disabled need the `SIMPLE_SPACE_LOCOMOTOR` behaviour, and Ion stun needs `ION_STUN_EFFECT`
 - **Turret handles in every mode** - pointing at a turret in the model preview shows its yaw and pitch handles
   in the Model, Animation, and Gameplay modes, for every turret that turns. The handles work while an
-  animation plays ([#437](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/437))
+  animation plays. The yaw handle is green and the pitch handle red, the colours of the axes they turn about
+  ([#437](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/437))
 - **Reset all turrets** - one button in the model preview puts every turned turret back into its authored pose
   and shows how many are turned ([#438](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/438))
 - **Damage state and detail level as lists** - the two sliders of the model preview are buttons that open a
@@ -611,6 +626,13 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   model's `buildup` and `charged` parts stayed hidden. The ability shows the `buildup` parts for the
   `Charge_Up_Seconds` of its `Blast_Ability`, then the `charged` parts
   ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))
+- **Ability keys that started nothing or the wrong clip** - in the unit preview an ability that names an
+  effect or a bone had a live key that showed nothing, and every ability of a unit was bound to the first
+  clip of the model with `_deploy` in its name. A key starts what the game shows on the unit: the effect of
+  a lure or replenished wingmen, the clips of a troop deployment with the troop drop once for each drop, and
+  a self-destruct's countdown with its effect, its clip and the model turning red, then its blast and the
+  unit's death. An ability that shows nothing on the unit, as concentrate fire with its effect on the
+  target, has a disabled key that says so
 - **Death clones disappearing at once** - a death clone disappeared when its animation ended. It holds its
   last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End` or fades over
   `Death_Fade_Time` ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))
@@ -867,8 +889,18 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   its texture sheet, such as a whole quarter of the sheet in place of one sprite. The sprite is picked once
   for each particle, no longer for each pixel
 - **Turret handles far larger than the turret** - a turret's drag handles were sized from the whole model and
-  stood far outside the turrets of a large ship. They are drawn around the turret. A model whose turret
+  stood far outside the turrets of a large ship. Each track is drawn just outside what its bone carries as
+  the model shows it, without parts it keeps switched off such as a muzzle flash. A model whose turret
   arrived before its hull was also measured as that turret alone, which sized its fire arcs
+- **Turret handles on one spot** - on a turret that turns and elevates about one point, such as the AT-AT's
+  head, both knobs stood on the same spot and only the traverse could be dragged. The elevation track runs
+  outside the traverse track where the two knobs would meet
+- **Turret knobs as large as a turret** - a turret whose bone carries most of its model, such as the SPMAT
+  walker's, has a track round nearly the whole unit, and its two knobs were drawn as balls up to eight
+  hundredths of the model across. A knob is no larger than 3.2 hundredths of the model's span
+- **Skinned model opening off-centre** - the preview's camera aimed beside a model whose hull is skinned, so
+  a tall one such as the AT-AT opened cut off at the top of the view. The camera frames the model where its
+  bones stand it
 - **Effect cut off as it is switched off** - an effect that an ability's end, a change of the damage level or
   an animation hides vanished in one frame. It stops emitting and stays drawn until its particles have
   finished

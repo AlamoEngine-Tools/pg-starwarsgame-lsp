@@ -17,6 +17,7 @@ import * as THREE from "three";
 
 import type { AlamoParticleContent } from "../../protocol/modelPreview";
 import { PARTICLE_EFFECT_BY_MODE } from "../../shared/baseShaders";
+import { abilityEffect, type AbilityEffectSource } from "./abilityEffects";
 import { HEAT_COMPOSITE_EFFECT } from "./heatPass";
 import { collectTextureNames, type MaterialExtras } from "./materials";
 import { emitterEffectName, emitterTextureNames } from "./particleEffects";
@@ -39,6 +40,8 @@ export interface SceneEffects {
         deathExplosions?: string | null;
         particles?: readonly { systemRef: string }[];
     }[];
+    /** The abilities, for the effect each puts on the unit when it is used. */
+    abilities?: readonly AbilityEffectSource[];
 }
 
 /**
@@ -63,6 +66,12 @@ export function sceneEffectNames(scene: SceneEffects): string[] {
     add(scene.damagedSmokeAsset);
     add(scene.deathExplosions);
     add(scene.spinAway?.explosion);
+
+    for (const ability of scene.abilities ?? []) {
+        add(abilityEffect(ability)?.name);
+        // The blast a self-destruct ends with: it goes off in the moment the unit dies.
+        add(ability.blastEffect);
+    }
 
     for (const clone of scene.deathClones ?? []) {
         // How the clone ends is its type's own, played whether or not a wreck was drawn.

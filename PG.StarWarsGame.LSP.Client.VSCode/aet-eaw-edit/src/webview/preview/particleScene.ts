@@ -14,11 +14,13 @@
 // and the two drifted apart exactly as often as you would expect.
 //
 // A group is a MEANING - the engines, the hardpoint damage, the power-to-weapons effects - and each
-// meaning appears exactly once. Two rules find them, because neither alone can: the GATE the model
-// assigns, and the marker PREFIX the artist writes into the name. See `FAMILIES`.
+// meaning appears exactly once. Two rules find the families, because neither alone can: the GATE the
+// model assigns, and the marker PREFIX the artist writes into the name. See `FAMILIES`. What no
+// family claims is grouped by the KIND of effect it is - an explosion, smoke, a light - read off
+// the words in its name. See `KINDS`.
 //
-// It stays a flat list of bulk switches rather than a second tree. A tree would force each system
-// into one parent, and a system genuinely can belong to two meanings at once.
+// A system can belong to two families at once - one by its gate, another by its marker - and is then
+// switched by either. Of the kinds it is in one.
 
 import * as l10n from "@vscode/l10n";
 import {
@@ -54,8 +56,8 @@ export function listedInModelTree(origin: ParticleOrigin): boolean {
     return origin === "model";
 }
 
-/** Whether a group is a named family or a stem nothing could be said about. */
-export type ParticleGroupSource = "family" | "prefix";
+/** Whether a group is a family, found by its gate or its marker, or a kind of effect, found by a word. */
+export type ParticleGroupSource = "family" | "kind";
 
 /** One bulk-switchable set of particle systems. */
 export interface ParticleGroup {
@@ -119,8 +121,8 @@ export function effectPrefix(systemRef: string): string {
  * name-only rule splits Home One's `pe_homeoneengines_lrg/_med/_sml` into three groups of one.
  *
  * Only meanings that can be defended are named. `pas_` (`Pas_sprint`) and `pem_`
- * (`Pem_invulnerability`) are ability markers whose expansion is a guess, so they are left to the
- * prefix fallback rather than given a label this file cannot stand behind.
+ * (`Pem_invulnerability`) are ability markers whose expansion is a guess, so they get no label
+ * this file cannot stand behind, and no group.
  */
 interface EffectFamily {
     id: string;
@@ -129,6 +131,13 @@ interface EffectFamily {
     gates?: readonly string[];
     /** Marker prefixes, as {@link effectPrefix} reads them. */
     prefixes?: readonly string[];
+    /**
+     * Words that make an effect this family's where no family's gate or marker claims it.
+     *
+     * The weakest of the three, so it never moves an effect out of a family that named it: both of
+     * the Tartan's `pte_tartanengine` glows hold the word `engine` and are its turbo engines.
+     */
+    words?: readonly string[];
 }
 
 /** The families, in the order the panel lists them. Fixed, so the list never shuffles. */
@@ -138,6 +147,9 @@ const FAMILIES: readonly EffectFamily[] = [
         label: l10n.t("Engines"),
         gates: [PREVIEW_PARTICLE_GATE.hardpointAlive],
         prefixes: ["pe"],
+        // Eight shipped engine effects carry the bare marker: `p_nebulonengines` on two models,
+        // `p_mcrowengine`, `p_rz52boardingengines` and five more.
+        words: ["engine"],
     },
     {
         id: "hardpointDamage",
@@ -168,7 +180,93 @@ const FAMILIES: readonly EffectFamily[] = [
     { id: "ionStun", label: l10n.t("Ion stun"), prefixes: ["pi"] },
 ];
 
-/** Whether a family recognises this system, by either kind of evidence. */
+/**
+ * A kind of effect, read off the words in a name.
+ *
+ * What no family claims is still something - an explosion, smoke, a blinking light - and the artist
+ * says which in the name, somewhere in it and in no fixed place: `p_explosion_med01`,
+ * `p_imperial_midshipsmoke`, `p_rb_stationblink`. Measured over both shipped trees: 3,340 models carry
+ * 8,186 effects that no family claims, under 323 names, and these ten kinds hold 7,766 of them. The
+ * 377 left are ability effects, weather and map dressing, of no kind.
+ *
+ * It replaces a grouping by the second word of the file name, which put the AT-AT's effects under
+ * `P atat` and split its electrical damage into `P electricalstatic` and `P electricalstatic3`.
+ */
+interface EffectKind {
+    id: string;
+    label: string;
+    /** Found anywhere in the name. */
+    words: readonly string[];
+    /**
+     * Found only as a whole part of the name, between two underscores: for a word too short to look
+     * for inside other words.
+     */
+    parts?: readonly string[];
+}
+
+/**
+ * The kinds, in the order they are tried and the panel lists them.
+ *
+ * The order decides for a name that holds the words of two kinds, and an effect is in ONE of them: a
+ * death's smoke (`p_rebelsmokedeath`) is switched with the deaths, an explosion's
+ * (`p_explosion_smoke_small_thin5`) with the explosions, electrical damage (`p_damage_elec04`) is not
+ * plain damage, and smoking chunks (`p_ds_chunksmoke00`) are smoke.
+ */
+const KINDS: readonly EffectKind[] = [
+    {
+        id: "death",
+        label: l10n.t("Death"),
+        words: ["death", "destroy"],
+        parts: ["die"],
+    },
+    {
+        id: "explosions",
+        label: l10n.t("Explosions"),
+        words: ["explo", "detonat"],
+    },
+    { id: "fire", label: l10n.t("Fire"), words: ["fire", "flame"] },
+    {
+        id: "electricalDamage",
+        label: l10n.t("Electrical damage"),
+        words: ["elec", "static", "spark"],
+    },
+    { id: "smoke", label: l10n.t("Smoke"), words: ["smoke", "smog"] },
+    { id: "steam", label: l10n.t("Steam"), words: ["steam"] },
+    { id: "dust", label: l10n.t("Dust"), words: ["dust", "puff", "dirt"] },
+    {
+        id: "debris",
+        label: l10n.t("Debris"),
+        words: ["debris", "debre", "junk", "chunks"],
+    },
+    { id: "damage", label: l10n.t("Damage"), words: ["damage"] },
+    {
+        id: "lights",
+        label: l10n.t("Lights"),
+        words: ["blink", "glow", "light", "lensflare", "throb"],
+    },
+];
+
+/**
+ * Names that hold a kind's word and are not of that kind, taken out of a name before its words are
+ * looked for: lightning is no light, the Death Star's laser no death, a blaster's fire no fire, and a
+ * Star Destroyer nothing destroyed. All four are in the shipped trees.
+ */
+const LOOK_ALIKES = /lightning|deathstar|blasterfire|destroyer/g;
+
+/** Whether a name holds one of the words: anywhere in it, or as one of its parts. */
+function holds(
+    name: string,
+    words: readonly string[],
+    parts: readonly string[] = [],
+): boolean {
+    return (
+        words.some((word) => name.includes(word)) ||
+        (parts.length > 0 &&
+            name.split("_").some((part) => parts.includes(part)))
+    );
+}
+
+/** Whether a family recognises this system, by either kind of evidence the model and the artist give. */
 function claims(family: EffectFamily, particle: PreviewParticle): boolean {
     return (
         (family.gates?.includes(particle.gate) ?? false) ||
@@ -179,83 +277,74 @@ function claims(family: EffectFamily, particle: PreviewParticle): boolean {
 /**
  * Every bulk switch this scene offers.
  *
- * A named family is kept at ONE member. That is deliberate and it is the reported fault: the
- * Nebulon-B carries a single `pe_nebulonengines`, the old floor of two dropped it, and the one
- * group a reader wanted on that ship was the one it never showed. A family of one is still a
- * meaning - it says "these are the engines" where the row only says a name.
+ * A system is first what a family's gate or marker says it is, and can be of two families at once.
+ * One that no family claims that way is read by the words in its name: a family's word first, then
+ * the first kind whose word it holds. One that holds none is in no group.
  *
- * A group that could only ever repeat its own prefix keeps the floor. `Pas_sprint` alone is one
- * system and one row, and a heading over it with nothing to add is the second list the one tree was
- * meant to replace.
+ * A group is kept at ONE member. That is deliberate and it was a reported fault: the Nebulon-B
+ * carries a single `pe_nebulonengines`, a floor of two dropped it, and the one group a reader wanted
+ * on that ship was the one it never showed. A group of one is still a meaning - it says "these are
+ * the engines" where the row only says a name.
  *
  * There is no catch-all for what is left. `Ambient` used to be every ungated system on the model
  * under one heading, which on the Tartan was all seven of them - engines, turbo engines and ability
- * effects together. A group meaning "the rest" is not a bulk switch anyone reaches for.
+ * effects together. A group meaning "the rest" is not a bulk switch anyone reaches for, and neither
+ * is one that can only repeat a word of a file name: `Pas_sprint` is one system and one row.
  */
 export function particleGroups(context: GroupingContext): ParticleGroup[] {
     const { particles } = context;
-    const groups: ParticleGroup[] = [];
-    const named = new Set<string>();
-
-    for (const family of FAMILIES) {
-        const ids = particles
-            .filter((particle) => claims(family, particle))
-            .map((particle) => particle.id);
-
-        if (ids.length === 0) {
-            continue;
-        }
-
-        for (const id of ids) {
-            named.add(id);
-        }
-
-        groups.push({
-            id: `family:${family.id}`,
-            label: family.label,
-            source: "family",
-            ids,
-        });
-    }
-
-    // What no family recognised, gathered under the only thing that can honestly be said about it.
-    // A mod's own effects land here, and so does any shipped family nobody has named yet.
-    const byPrefix = new Map<string, string[]>();
-
-    for (const particle of particles) {
-        if (named.has(particle.id)) {
-            continue;
-        }
-
-        const prefix = effectPrefix(particle.systemRef);
-        const ids = byPrefix.get(prefix);
+    const members = new Map<string, string[]>();
+    const add = (group: string, id: string): void => {
+        const ids = members.get(group);
 
         if (ids === undefined) {
-            byPrefix.set(prefix, [particle.id]);
+            members.set(group, [id]);
         } else {
-            ids.push(particle.id);
+            ids.push(id);
+        }
+    };
+
+    // In the scene's order, so a group lists its systems as the model declares them.
+    for (const particle of particles) {
+        const families = FAMILIES.filter((family) => claims(family, particle));
+
+        if (families.length > 0) {
+            for (const family of families) {
+                add(`family:${family.id}`, particle.id);
+            }
+
+            continue;
+        }
+
+        const name = particle.systemRef.toLowerCase().replace(LOOK_ALIKES, "");
+        const family = FAMILIES.find((one) => holds(name, one.words ?? []));
+
+        if (family !== undefined) {
+            add(`family:${family.id}`, particle.id);
+
+            continue;
+        }
+
+        const kind = KINDS.find((one) => holds(name, one.words, one.parts));
+
+        if (kind !== undefined) {
+            add(`kind:${kind.id}`, particle.id);
         }
     }
 
-    const rest = [...byPrefix.entries()]
-        .filter(([, ids]) => ids.length > 1)
-        // Plain comparison, not localeCompare, which orders differently per machine locale.
-        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-        .map(([prefix, ids]) => ({
-            id: `prefix:${prefix}`,
-            label: prefixLabel(prefix),
-            source: "prefix" as const,
-            ids,
-        }));
+    const listed = (
+        source: ParticleGroupSource,
+        named: readonly { id: string; label: string }[],
+    ): ParticleGroup[] =>
+        named.flatMap(({ id, label }) => {
+            const ids = members.get(`${source}:${id}`);
 
-    return [...groups, ...rest];
-}
+            return ids === undefined
+                ? []
+                : [{ id: `${source}:${id}`, label, source, ids }];
+        });
 
-/** `p_krayt` as a heading. Enough to scan; not a translation, because none can be asserted. */
-function prefixLabel(prefix: string): string {
-    const spaced = prefix.replace(/_/g, " ");
-
-    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+    return [...listed("family", FAMILIES), ...listed("kind", KINDS)];
 }
 
 /** Whether a group is fully on, fully off, or split. */

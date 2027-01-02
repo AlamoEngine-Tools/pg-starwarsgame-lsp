@@ -17,6 +17,7 @@ import {
     abilityRows,
     clipFor,
     gotoDefinitionTitle,
+    loadedClip,
     revealsShield,
     revealsStealth,
     shieldRevealed,
@@ -321,6 +322,28 @@ describe("abilityRows", () => {
         assert.equal(blast(null), false);
     });
 
+    // Measured in the game: a self-destruct with a time to count turns the model's light red and
+    // destroys the unit, whether or not its record names an effect. Four shipped units have one,
+    // and only the pulse cannon tank's names an effect.
+    it("gives a self-destruct a switch where it has a time to count down", () => {
+        const selfDestruct = (expirationSeconds: number | null): boolean =>
+            abilityRows(
+                [
+                    {
+                        type: "SELF_DESTRUCT",
+                        proxyNames: [],
+                        modifiers: [],
+                        expirationSeconds,
+                    },
+                ],
+                new Map(),
+            )[0].drivesSomething;
+
+        assert.equal(selfDestruct(2), true);
+        assert.equal(selfDestruct(0), false);
+        assert.equal(selfDestruct(null), false);
+    });
+
     it("counts a row as driving something when it has proxies", () => {
         const rows = abilityRows(
             [ability({ proxyNames: ["PTE_X"] })],
@@ -343,20 +366,81 @@ describe("abilityRows", () => {
         assert.match(rows[0].detail, /deploy/);
     });
 
-    it("counts a bone or a declared particle as driving something", () => {
-        assert.equal(
-            abilityRows(
-                [ability({ ownerAttachmentBone: "B_Trooper_00" })],
-                new Map(),
-            )[0].drivesSomething,
-            true,
+    // A bone or an effect in the record made the key live, and pressing it started nothing: no
+    // code read either. What counts is what the game puts on the unit - see `abilityEffects.ts`.
+    it("does not count a bone or an effect the ability puts nothing on the unit with", () => {
+        const rows = abilityRows(
+            [
+                ability({ ownerAttachmentBone: "B_Trooper_00" }),
+                ability({ particleEffect: "Some_Effect" }),
+                ability({
+                    type: "CONCENTRATE_FIRE",
+                    particleEffect: "Home_One_Target_Particles",
+                }),
+            ],
+            new Map(),
         );
+
+        assert.deepEqual(
+            rows.map((row) => row.drivesSomething),
+            [false, false, false],
+        );
+        assert.equal(rows[0].title, "TURBO - no effect on this model");
+        // The reader sees an effect named and a dead key: the reason is the one thing to say.
         assert.equal(
-            abilityRows(
-                [ability({ particleEffect: "Home_One_Target" })],
-                new Map(),
-            )[0].drivesSomething,
-            true,
+            rows[2].title,
+            "CONCENTRATE_FIRE - the effect is on the target",
+        );
+    });
+
+    it("counts the effect an ability puts on the unit", () => {
+        const row = abilityRows(
+            [
+                ability({
+                    type: "SELF_DESTRUCT",
+                    particleEffect: "Pulse_Cannon_Tank_Overheat",
+                    ownerAttachmentBone: "b_overheat_00",
+                    expirationSeconds: 2,
+                }),
+            ],
+            new Map(),
+        )[0];
+
+        assert.equal(row.drivesSomething, true);
+        assert.deepEqual(row.effect, {
+            name: "Pulse_Cannon_Tank_Overheat",
+            bones: ["b_overheat_00"],
+            once: false,
+        });
+    });
+
+    it("counts a run of clips, and says how many there are", () => {
+        const row = abilityRows(
+            [
+                ability({
+                    type: "DEPLOY_TROOPERS",
+                    ownerAttachmentBone: "B_Trooper_00, B_Trooper_01",
+                    sequenceClips: [
+                        "ev_at-at_deploy_00",
+                        "ev_at-at_rope_drop_00",
+                        "ev_at-at_troopdrop_00",
+                        "ev_at-at_rope_lift_00",
+                        "ev_at-at_undeploy_00",
+                    ],
+                }),
+            ],
+            new Map(),
+        )[0];
+
+        assert.equal(row.drivesSomething, true);
+        assert.equal(row.sequenceClips.length, 5);
+        assert.match(row.detail, /5 animations in a row/);
+        assert.deepEqual(
+            abilityFacts(row).find(([label]) => label === "Animations"),
+            [
+                "Animations",
+                "ev_at-at_deploy_00, ev_at-at_rope_drop_00, ev_at-at_troopdrop_00, ev_at-at_rope_lift_00, ev_at-at_undeploy_00",
+            ],
         );
     });
 
@@ -600,5 +684,34 @@ describe("abilityFacts", () => {
 
     it("says nothing at all for an ability that declares nothing", () => {
         assert.deepEqual(abilityFacts(row({})), []);
+    });
+});
+
+describe("the loaded clip an ability's clip name means", () => {
+    const loaded = ["ev_at-at_deploy_00", "ev_at-at_troopdrop_00"];
+
+    // The server names a FILE; the model's clips are held under their stems as the conversion wrote
+    // them, and the player takes a clip by exactly that name. Two writers spell the two names, so
+    // the letter case is not compared either.
+    it("is the clip of that stem, whatever the letter case and with or without the extension", () => {
+        assert.equal(
+            loadedClip("Ev_AT-AT_Deploy_00.ALA", loaded),
+            "ev_at-at_deploy_00",
+        );
+        assert.equal(
+            loadedClip("ev_at-at_troopdrop_00", loaded),
+            "ev_at-at_troopdrop_00",
+        );
+    });
+
+    it("stays the stem for a name no loaded clip answers to, and while no clip is loaded", () => {
+        assert.equal(
+            loadedClip("Ev_Other_Deploy_00.ala", loaded),
+            "Ev_Other_Deploy_00",
+        );
+        assert.equal(
+            loadedClip("Ev_AT-AT_Deploy_00.ala", []),
+            "Ev_AT-AT_Deploy_00",
+        );
     });
 });

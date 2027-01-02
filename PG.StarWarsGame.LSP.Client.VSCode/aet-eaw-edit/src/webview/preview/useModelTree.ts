@@ -7,7 +7,6 @@
 
 import {
     useCallback,
-    useMemo,
     useRef,
     useState,
     type Dispatch,
@@ -72,11 +71,21 @@ export function useModelTree({
     viewportRef,
 }: ModelTreeInputs) {
     // The folds and the filter are the subject's, and start over with a new one.
-    const { collapsed, boneFilter, boneFilterMode } = subject.view;
+    const {
+        collapsed,
+        boneFilter,
+        boneFilterMode,
+        openEffectGroups,
+        effectFilter,
+        effectFilterMode,
+    } = subject.view;
     const {
         collapsed: setCollapsed,
         boneFilter: setBoneFilter,
         boneFilterMode: setBoneFilterMode,
+        openEffectGroups: setOpenEffectGroups,
+        effectFilter: setEffectFilter,
+        effectFilterMode: setEffectFilterMode,
     } = subject.set;
 
     /** So the opening fold happens once per subject rather than every time the tree is rebuilt. */
@@ -85,24 +94,6 @@ export function useModelTree({
     /** Which kinds the tree shows. All three to begin with. */
     const [kinds, setKinds] = useState<ReadonlySet<TreeKind>>(
         new Set<TreeKind>(TREE_KINDS),
-    );
-
-    /**
-     * The systems playing right now, by scene id.
-     *
-     * Taken from the tree items, which the viewport rebuilds after every change - so the group
-     * switches and the tree rows are reading the same snapshot and cannot drift apart.
-     */
-    const shownSystems = useMemo(
-        () =>
-            new Set(
-                treeItems
-                    .filter(
-                        (item) => item.visible && item.systemId !== undefined,
-                    )
-                    .map((item) => item.systemId!),
-            ),
-        [treeItems],
     );
 
     const wholeTree = buildTree(treeItems);
@@ -241,6 +232,16 @@ export function useModelTree({
             return next;
         });
 
+    /** Folds one group of the Effect groups tree open or shut. */
+    const toggleGroupOpen = (id: string): void =>
+        setOpenEffectGroups((current) => {
+            const next = new Set(current);
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+            return next;
+        });
+
     return {
         collapsed,
         setCollapsed,
@@ -251,7 +252,6 @@ export function useModelTree({
         setBoneFilterMode,
         kinds,
         setKinds,
-        shownSystems,
         treeRows,
         unfilteredRowCount,
         searchOpen,
@@ -263,5 +263,11 @@ export function useModelTree({
         resetModel,
         setRowsVisible,
         toggleCollapsed,
+        openEffectGroups,
+        toggleGroupOpen,
+        effectFilter,
+        setEffectFilter,
+        effectFilterMode,
+        setEffectFilterMode,
     };
 }

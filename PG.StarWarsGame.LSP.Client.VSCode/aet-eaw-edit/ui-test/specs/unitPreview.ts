@@ -74,3 +74,132 @@ export async function pressAbility(label: string): Promise<void> {
         key.click();
     }, label);
 }
+
+/** A group of the Effect groups tree, as its row reads. */
+export interface EffectGroupRow {
+    label: string;
+    /** The count beside the label: 'x2', or '1 of 2' while only some of its effects play. */
+    count: string;
+    /** What the group's eye says: every effect of it plays, some do, or none does. */
+    eye: "all" | "some" | "none";
+    /** Unfolded: its effects are rows below it. */
+    open: boolean;
+}
+
+/** One effect of an unfolded group. */
+export interface EffectRow {
+    /** The id of the model tree's row for the same effect. */
+    row: string;
+    name: string;
+    /** The bone the effect's row stands under in the model tree. */
+    bone: string;
+    /** The row's tooltip: the whole of what a narrow dock cuts. */
+    title: string;
+    eye: "shown" | "hidden" | "inherited";
+    selected: boolean;
+}
+
+/** The groups of the Effect groups tree, in the order drawn. Run inside the preview. */
+export async function effectGroups(): Promise<EffectGroupRow[]> {
+    return browser.execute(() =>
+        [...document.querySelectorAll(".effect-tree .effect-group")].map((row) => {
+            const eye = row.querySelector(".row-eye");
+            return {
+                label: (row.querySelector(".tree-name")?.textContent ?? "").trim(),
+                count: (row.querySelector(".section-count")?.textContent ?? "").trim(),
+                eye: eye?.classList.contains("eye-some") ? "some" : eye?.classList.contains("eye-shown") ? "all" : "none",
+                open: row.classList.contains("open"),
+            };
+        }),
+    ) as Promise<EffectGroupRow[]>;
+}
+
+/** The effects of the unfolded groups, in the order drawn. Run inside the preview. */
+export async function effectRows(): Promise<EffectRow[]> {
+    return browser.execute(() =>
+        [...document.querySelectorAll(".effect-tree .effect-row")].map((row) => {
+            const eye = row.querySelector(".row-eye");
+            return {
+                row: row.getAttribute("data-row") ?? "",
+                name: (row.querySelector(".tree-name")?.textContent ?? "").trim(),
+                bone: (row.querySelector(".tree-detail")?.textContent ?? "").trim(),
+                title: row.getAttribute("title") ?? "",
+                eye: eye?.classList.contains("eye-shown") ? "shown" : eye?.classList.contains("eye-inherited") ? "inherited" : "hidden",
+                selected: row.classList.contains("selected"),
+            };
+        }),
+    ) as Promise<EffectRow[]>;
+}
+
+/** Presses a part of a group's row, by the group's label. Run inside the preview. */
+async function pressOnGroup(label: string, part: string): Promise<void> {
+    await browser.execute(
+        (label: string, part: string) => {
+            const row = [...document.querySelectorAll(".effect-tree .effect-group")].find(
+                (group) => (group.querySelector(".tree-name")?.textContent ?? "").trim() === label,
+            );
+            if (row === undefined) throw new Error(`No effect group ${label}`);
+            row.querySelector<HTMLElement>(part)!.click();
+        },
+        label,
+        part,
+    );
+}
+
+/** Presses a group's eye: every effect of it off, or the ones that do not play on. Run inside the preview. */
+export async function pressGroupEye(label: string): Promise<void> {
+    await pressOnGroup(label, ".row-eye");
+}
+
+/** Folds a group open or shut by its twisty. Run inside the preview. */
+export async function foldGroup(label: string): Promise<void> {
+    await pressOnGroup(label, ".twisty");
+}
+
+/** Presses the eye of the effect row at a place in the Effect groups tree. Run inside the preview. */
+export async function pressEffectEye(at: number): Promise<void> {
+    await browser.execute((at: number) => {
+        const row = document.querySelectorAll(".effect-tree .effect-row")[at];
+        if (row === undefined) throw new Error(`No effect row ${at}`);
+        row.querySelector<HTMLButtonElement>(".row-eye")!.click();
+    }, at);
+}
+
+/** A turret's handle by the radius of each track and of the knob on it, in the scene's units. */
+export interface TurretSizes {
+    id: string;
+    yawTrack: number;
+    yawKnob: number;
+    pitchTrack: number;
+    pitchKnob: number;
+}
+
+/** The model's span and every turret handle's sizes, once a frame has placed the handles. Run inside the preview. */
+export async function turretSizes(): Promise<{ span: number; handles: TurretSizes[] }> {
+    await browser.waitUntil(
+        async () =>
+            browser.execute(
+                () => (window as unknown as { aetDebugViewport: any }).aetDebugViewport.turret.turretHandleNodes.size > 0,
+            ),
+        { timeout: 30_000, interval: 250, timeoutMsg: "The unit has no turret handle" },
+    );
+    await browser.executeAsync((done: () => void) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return browser.execute(() => {
+        const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
+        const sizes = (part: any): { track: number; knob: number } => {
+            const at = part.knob.position.clone();
+            part.knob.geometry.computeBoundingSphere();
+            return {
+                track: part.radius * Math.abs(part.anchor.getWorldScale(at).x),
+                knob: part.knob.geometry.boundingSphere.radius * Math.abs(part.knob.getWorldScale(at).x),
+            };
+        };
+        const handles: TurretSizes[] = [];
+        for (const [id, nodes] of v.turret.turretHandleNodes) {
+            const yaw = sizes(nodes.yaw);
+            const pitch = sizes(nodes.pitch);
+            handles.push({ id, yawTrack: yaw.track, yawKnob: yaw.knob, pitchTrack: pitch.track, pitchKnob: pitch.knob });
+        }
+        return { span: v.cameraRig.modelSpan(), handles };
+    });
+}

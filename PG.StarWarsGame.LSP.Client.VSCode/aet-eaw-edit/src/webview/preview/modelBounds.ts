@@ -15,6 +15,13 @@
 //   - collision hulls and shadow volumes, gated off by their shader archetype.
 //
 // So: only meshes, and only the ones the caller says are on screen.
+//
+// And a mesh's own box is the wrong answer for a SKINNED one. Its geometry is held in the pose it was
+// bound in and its bones put it somewhere else: the file's models stand along Z, and the root bone
+// is what stands them upright. Measured on the AT-AT, whose hull is skinned: read from the geometry
+// its box lay on its back and the camera aimed 18 units under the ground in front of the walker. A
+// skinned mesh is measured vertex by vertex where its bones stand it. Nothing asks for these bounds
+// every frame.
 
 import * as THREE from "three";
 
@@ -66,6 +73,12 @@ export function drawnBounds(
             return;
         }
 
+        if (isPosedBySkin(node)) {
+            measureSkinned(node, box, corner);
+
+            return;
+        }
+
         const geometry = node.geometry;
         if (geometry.boundingBox === null) {
             geometry.computeBoundingBox();
@@ -104,6 +117,42 @@ export function drawnBounds(
     visit(root);
 
     return box;
+}
+
+/** Whether a mesh is one its bones place: skinned, bound, and carrying the weights that say how. */
+function isPosedBySkin(mesh: THREE.Mesh): mesh is THREE.SkinnedMesh {
+    return (
+        mesh instanceof THREE.SkinnedMesh &&
+        (mesh.skeleton as THREE.Skeleton | undefined) !== undefined &&
+        mesh.geometry.getAttribute("skinIndex") !== undefined &&
+        mesh.geometry.getAttribute("skinWeight") !== undefined
+    );
+}
+
+/**
+ * Grows a box by a skinned mesh as its bones stand it now.
+ *
+ * A vertex that is not finite is left out, as a geometry whose box is not finite is: one NaN would
+ * spread through the box and out into the sphere taken from it.
+ */
+function measureSkinned(
+    mesh: THREE.SkinnedMesh,
+    box: THREE.Box3,
+    vertex: THREE.Vector3,
+): void {
+    // Its own update, which the walk above does not run: it is what keeps the inverse of an attached
+    // mesh's bind matrix in step with where the mesh stands.
+    mesh.updateMatrixWorld(true);
+
+    const count = mesh.geometry.getAttribute("position")?.count ?? 0;
+
+    for (let i = 0; i < count; i++) {
+        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+
+        if (isFinite(vertex.x + vertex.y + vertex.z)) {
+            box.expandByPoint(vertex);
+        }
+    }
 }
 
 /**

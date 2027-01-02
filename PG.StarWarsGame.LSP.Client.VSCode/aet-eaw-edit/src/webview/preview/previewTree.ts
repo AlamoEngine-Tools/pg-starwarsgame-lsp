@@ -446,6 +446,24 @@ export function selectionAfterDrag(
 }
 
 /**
+ * The ids Select All selects: every row as drawn - the rows a filter and the folds leave, and no
+ * other - which is the run a click with Shift takes from the first row to the last. The anchor
+ * stays where it is on a drawn row, so a click with Shift after it still runs from there.
+ */
+export function selectionOfAll(
+    rows: readonly TreeRow[],
+    anchor: string | null,
+): { selected: Set<string>; anchor: string | null } {
+    const ids = rows.map((row) => row.node.id);
+
+    return {
+        selected: new Set(ids),
+        anchor:
+            anchor !== null && ids.includes(anchor) ? anchor : (ids[0] ?? null),
+    };
+}
+
+/**
  * What a row's menu copies: the row's name, and - for a row that is one of several selected - the
  * names of the selection, a line each, in the order the rows are drawn. A value is copied by a
  * menu entry, never by selecting the text a row shows.

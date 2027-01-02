@@ -226,6 +226,19 @@ describe("AnimationRig", () => {
         });
     });
 
+    // Measured in the game: a self-destruct's clip is started so far in that it ends with the
+    // countdown.
+    it("starts a clip part-way in so that it ends after the time given, for that one start", () => {
+        const { animation } = rigWith();
+
+        animation.endClipAfter("Move", 0.5);
+        animation.play("Move");
+        assert.equal(animation.animationProgress().time, 1.5);
+
+        animation.play("Move");
+        assert.equal(animation.animationProgress().time, 0);
+    });
+
     it("seeks within the clip and poses the bone there", () => {
         const { animation, bone } = rigWith();
         animation.play("Move");
@@ -734,6 +747,21 @@ describe("AnimationRig", () => {
             "alpha",
         );
         assert.ok(animation.cloak.value > 0.2 && animation.cloak.value < 0.3);
+    });
+
+    // Measured in the game: a light effect takes the model's light towards its colour after
+    // everything else has had its turn at it.
+    it("gives the subject its light effect on top of its look", () => {
+        const { animation } = rigWith();
+
+        animation.light.startSelfDestruct(2);
+        animation.light.step(1);
+        const look = animation.lookOf(ACTIVE_SUBJECT);
+
+        near(look.r, 2, "red");
+        near(look.g, 0.5, "green");
+        near(look.b, 0.5, "blue");
+        near(look.a, 1, "alpha");
     });
 
     /** The death clone's fade, drawn: its alpha is the look every mesh and effect of it takes. */

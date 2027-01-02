@@ -26,6 +26,19 @@ export const TREE_KIND_LABELS: Record<TreeKind, string> = {
     particle: l10n.t("Effects"),
 };
 
+/** What a row can be drawn as: a part of the model, or a group of its effects. */
+export type TreeRowKind = TreeKind | "group";
+
+const ROW_ICONS: Record<TreeRowKind, IconName> = {
+    ...TREE_KIND_ICONS,
+    group: "rowGroup",
+};
+
+const ROW_LABELS: Record<TreeRowKind, string> = {
+    ...TREE_KIND_LABELS,
+    group: l10n.t("Effect groups"),
+};
+
 /** How far one level of the tree indents its rows, and the indent of the top level. */
 const INDENT = 10;
 const INSET = 6;
@@ -47,7 +60,8 @@ export function TreeRow({
     children,
 }: {
     id: string;
-    kind: TreeKind;
+    /** What the row is, or null for a row with no picture. */
+    kind: TreeRowKind | null;
     name: string;
     depth: number;
     /** It has rows below it; a leaf keeps its twisty's place unseen, so the names line up. */
@@ -87,12 +101,14 @@ export function TreeRow({
             >
                 <Icon name={expanded ? "expanded" : "collapsed"} size={13} />
             </span>
-            <span
-                className={`row-kind kind-${kind}`}
-                title={TREE_KIND_LABELS[kind]}
-            >
-                <Icon name={TREE_KIND_ICONS[kind]} size={13} />
-            </span>
+            {kind !== null && (
+                <span
+                    className={`row-kind kind-${kind}`}
+                    title={ROW_LABELS[kind]}
+                >
+                    <Icon name={ROW_ICONS[kind]} size={13} />
+                </span>
+            )}
             <span className="tree-name">{name}</span>
             {children}
         </li>

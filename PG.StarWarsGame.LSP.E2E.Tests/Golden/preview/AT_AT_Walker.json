@@ -394,13 +394,24 @@
       "RechargeSeconds": 20,
       "ExpirationSeconds": null,
       "ProxyNames": [],
-      "DeployClip": "ev_at-at_deployed_ca_die_00.ala",
-      "UndeployClip": "ev_at-at_undeploy_00.ala",
+      "DeployClip": null,
+      "UndeployClip": null,
       "Modifiers": [],
       "Name": "Deploy Stormtroopers",
       "Description": "Deploy a company of stormtroopers from the transport.",
       "IconDataUri": "data:image/png;base64,<sha256=D85B2BA916D8EC71CC2562720869814705F4BE4A09AF26469E199F7441EB8091;bytes=1447>",
-      "ChargeUpSeconds": null
+      "ChargeUpSeconds": null,
+      "SequenceClips": [
+        "ev_at-at_deploy_00.ala",
+        "ev_at-at_rope_drop_00.ala",
+        "ev_at-at_troopdrop_00.ala",
+        "ev_at-at_troopdrop_00.ala",
+        "ev_at-at_troopdrop_00.ala",
+        "ev_at-at_rope_lift_00.ala",
+        "ev_at-at_undeploy_00.ala"
+      ],
+      "CountdownClip": null,
+      "BlastEffect": null
     }
   ],
   "DeathClones": [

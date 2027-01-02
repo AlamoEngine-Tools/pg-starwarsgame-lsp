@@ -16,7 +16,6 @@ import {
     TREE_KINDS,
 } from "../previewLabels";
 import { Icon } from "../../shared/Icon";
-import { menuAction, RowMenuFrame } from "../../shared/RowMenu";
 import { TreeRow } from "../../shared/TreeRow";
 import {
     namesToCopy,
@@ -26,6 +25,7 @@ import {
 import { becauseText } from "../visibility";
 import { rowEye } from "../rowEye";
 import { treeMinHeight } from "../treeSearch";
+import { NamesMenu, type NamesMenuState } from "./NamesMenu";
 
 export interface ModelTreeSectionProps {
     anchor: string | null;
@@ -53,15 +53,7 @@ export function ModelTreeSection({
     // A drag over the rows: the row it began on, and whether it has come onto another since.
     const drag = useRef<{ from: string; moved: boolean } | null>(null);
     // A row's menu: where it was opened, and what it copies.
-    const [menu, setMenu] = useState<{
-        x: number;
-        y: number;
-        name: string;
-        selection: string | null;
-    } | null>(null);
-    const copy = (text: string): void => {
-        void navigator.clipboard.writeText(text);
-    };
+    const [menu, setMenu] = useState<NamesMenuState | null>(null);
 
     return (
         <DockSection
@@ -315,41 +307,7 @@ ${becauseText(node.because)}`
                         </li>
                     )}
                 </ul>
-                {/* A value is copied by an entry of the row's menu, never by selecting the
-                                    text the row shows: its name, and for a row that is one of
-                                    several selected the names of them all. */}
-                {menu !== null && (
-                    <RowMenuFrame
-                        x={menu.x}
-                        y={menu.y}
-                        anchorKey=""
-                        onClose={() => setMenu(null)}
-                        focusFirst
-                    >
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={menuAction(
-                                () => copy(menu.name),
-                                () => setMenu(null),
-                            )}
-                        >
-                            {l10n.t("Copy name")}
-                        </button>
-                        {menu.selection !== null && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={menuAction(
-                                    () => copy(menu.selection ?? ""),
-                                    () => setMenu(null),
-                                )}
-                            >
-                                {l10n.t("Copy names of the selection")}
-                            </button>
-                        )}
-                    </RowMenuFrame>
-                )}
+                <NamesMenu menu={menu} onClose={() => setMenu(null)} />
                 {/* Show and Hide used to sit here, doing what the row's own tick
                                     does - and doing it to whatever happened to be selected, which
                                     is a second way to say the same thing and a second thing to get

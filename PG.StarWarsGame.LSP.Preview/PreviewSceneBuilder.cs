@@ -6,6 +6,7 @@ using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Preview.Abilities;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Xml.Validation;
 
@@ -200,7 +201,12 @@ public sealed class PreviewSceneBuilder(
             _damage.Defence(index, effective),
             _abilities.Abilities(effective, particles,
                 animations, problems,
-                icons, index.Localisation),
+                icons, index.Localisation,
+                new AbilitySpawnSource(
+                    type => CompanyUnits(resolver.Resolve(type, GameTypeNames.GameObjectType)),
+                    bone => HardpointBoneModelResolver.ModelHasBone(index, hull, bone),
+                    type => ProjectileSectionBuilder.BlastParticle(
+                        resolver.Resolve(type, GameTypeNames.GameObjectType)))),
             _damage.DeathClones(index, resolver, effective, problems),
             DamageSectionBuilder.SpinAway(effective),
             effective.ValueOf("Death_Explosions"),
@@ -227,6 +233,26 @@ public sealed class PreviewSceneBuilder(
             Environment: terrain?.Environment,
             AnimationSets: sets,
             ClipSwitches: _clipSwitches.ClipSwitches(index, effective));
+    }
+
+    /// <summary>
+    ///     How many units a type's company or squadron has: the entries of its <c>Company_Units</c>, or
+    ///     of its <c>Squadron_Units</c> where it lists no company. Measured in the game, which counts
+    ///     the one list and falls back on the other.
+    /// </summary>
+    private static int CompanyUnits(EffectiveObject type)
+    {
+        if (!type.Found)
+            return 0;
+
+        var company = Entries(type.ValueOf("Company_Units"));
+        return company > 0 ? company : Entries(type.ValueOf("Squadron_Units"));
+
+        static int Entries(string? list)
+        {
+            return (list ?? string.Empty)
+                .Split([',', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Length;
+        }
     }
 
     // ── hardpoints ────────────────────────────────────────────────────────────
